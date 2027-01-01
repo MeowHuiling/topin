@@ -198,7 +198,7 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
-        run: xcodegen generate --spec ios/project.yml --project ios/Topin.xcodeproj
+        run: xcodegen generate --spec ios/project.yml --project ios
       - name: Build iOS IPA
         env:
           IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
