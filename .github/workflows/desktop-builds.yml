@@ -22,6 +22,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Set release version
+        run: npm version --no-git-tag-version "1.1.${{ github.run_number }}"
       - name: Build installer
         run: npm run dist:win
       - name: Upload installer
@@ -45,6 +47,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Set release version
+        run: npm version --no-git-tag-version "1.1.${{ github.run_number }}"
       - name: Build x64 installer
         env:
           TOPIN_TUNNEL_ARCH: x64
@@ -96,6 +100,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Set release version
+        run: npm version --no-git-tag-version "1.1.${{ github.run_number }}"
       - name: Build installers
         env:
           TOPIN_TUNNEL_ARCH: ${{ matrix.tunnelArch }}
@@ -127,7 +133,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
-          tag="v1.0.${GITHUB_RUN_NUMBER}"
+          tag="v1.1.${GITHUB_RUN_NUMBER}"
           gh release create "$tag" release-assets/* \
             --title "Topin ${tag}" \
             --notes "Windows, macOS, and Linux installers for commit ${GITHUB_SHA}." \

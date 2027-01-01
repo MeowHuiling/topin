@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
+const { checkForAppUpdate } = require("./app-updater");
 const { PUBLIC_ASSETS, syncPublicAssets } = require("./public-updater");
 
 let mainWindow;
@@ -11,13 +12,25 @@ let serverProcess;
 let tunnelProcess;
 let serverPort;
 let publicDirectory;
+let publicVersionFile;
 let publicUrl;
 let tunnelOutput = "";
 let tunnelStartupTimeout;
 let isQuitting = false;
 let refreshingAssets = false;
 let autoUpdateWarning = "";
-let state = { status: "starting", localUrl: "", publicUrl: "", message: "正在启动本机投屏服务…" };
+let appUpdateInfo;
+let state = {
+  status: "starting",
+  localUrl: "",
+  publicUrl: "",
+  message: "正在启动本机投屏服务…",
+  appVersion: app.getVersion(),
+  appUpdateAvailable: false,
+  appUpdateHasInstaller: false,
+  latestAppVersion: "",
+  appUpdateMessage: "正在检查软件更新…",
+};
 
 function updateState(nextState) {
   state = { ...state, ...nextState };
@@ -82,6 +95,8 @@ function startServer() {
       PORT: String(serverPort),
       ELECTRON_RUN_AS_NODE: "1",
       TOPIN_PUBLIC_DIR: publicDirectory,
+      TOPIN_PUBLIC_VERSION_FILE: publicVersionFile,
+      TOPIN_APP_VERSION: app.getVersion(),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -105,6 +120,7 @@ function findTunnelBinary() {
 function initializePublicDirectory() {
   const bundledPublic = getResourcePath("topin-server", "public");
   publicDirectory = path.join(app.getPath("userData"), "current-public");
+  publicVersionFile = path.join(app.getPath("userData"), "public-version");
   fs.mkdirSync(publicDirectory, { recursive: true });
 
   for (const filename of PUBLIC_ASSETS) {
@@ -119,14 +135,30 @@ async function syncLatestPublicAssets() {
   if (refreshingAssets) return false;
   refreshingAssets = true;
   try {
-    const versionPath = path.join(app.getPath("userData"), "public-version");
-    const currentCommit = fs.existsSync(versionPath) ? fs.readFileSync(versionPath, "utf8").trim() : "";
+    const currentCommit = fs.existsSync(publicVersionFile) ? fs.readFileSync(publicVersionFile, "utf8").trim() : "";
     const result = await syncPublicAssets({ publicDirectory, currentCommit });
-    fs.writeFileSync(versionPath, result.commit);
+    fs.writeFileSync(publicVersionFile, result.commit);
     autoUpdateWarning = "";
     return result.changed;
   } finally {
     refreshingAssets = false;
+  }
+}
+
+async function checkForAppUpdates() {
+  try {
+    appUpdateInfo = await checkForAppUpdate({ currentVersion: app.getVersion() });
+    updateState({
+      appUpdateAvailable: appUpdateInfo.available,
+      latestAppVersion: appUpdateInfo.latestVersion,
+      appUpdateHasInstaller: Boolean(appUpdateInfo.installerUrl),
+      appUpdateMessage: appUpdateInfo.available
+        ? `发现新版本 ${appUpdateInfo.latestVersion}，可选择下载更新；当前版本仍可继续使用。`
+        : `当前软件已是最新版 ${app.getVersion()}。`,
+    });
+  } catch (error) {
+    console.warn("Could not check for a Topin desktop update.", error);
+    updateState({ appUpdateMessage: `暂时无法检查软件更新；当前版本仍可继续使用。${error.message}` });
   }
 }
 
@@ -229,9 +261,15 @@ ipcMain.handle("topin:copy-link", async () => {
   return true;
 });
 ipcMain.handle("topin:new-link", () => startTunnel());
+ipcMain.handle("topin:download-update", async () => {
+  if (!appUpdateInfo?.available) throw new Error("当前没有可用的软件更新。");
+  await shell.openExternal(appUpdateInfo.installerUrl || appUpdateInfo.releaseUrl);
+});
 
 app.whenReady().then(async () => {
   createWindow();
+  void checkForAppUpdates();
+  setInterval(checkForAppUpdates, 30 * 60 * 1000).unref();
   try {
     initializePublicDirectory();
     serverPort = await findAvailablePort();
@@ -250,8 +288,12 @@ app.whenReady().then(async () => {
       try {
         const changed = await syncLatestPublicAssets();
         if (changed) {
-          updateState({ status: "updating", publicUrl: "", message: "检测到网页更新，正在刷新临时链接…" });
-          startTunnel();
+          updateState({
+            status: publicUrl ? "ready" : state.status,
+            message: publicUrl
+              ? "网页已更新；当前临时链接继续有效。连接中的投屏不会被中断。"
+              : "网页已更新。",
+          });
         } else if (publicUrl && state.status === "error") {
           updateState({ status: "ready", message: "临时网页已就绪。网页会自动检查 GitHub 更新。" });
         }

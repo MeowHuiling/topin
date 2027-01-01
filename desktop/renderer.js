@@ -6,6 +6,9 @@ const publicLink = document.querySelector("#public-link");
 const openPageButton = document.querySelector("#open-page");
 const copyLinkButton = document.querySelector("#copy-link");
 const newLinkButton = document.querySelector("#new-link");
+const appVersion = document.querySelector("#app-version");
+const appUpdateMessage = document.querySelector("#app-update-message");
+const appUpdateButton = document.querySelector("#app-update-button");
 
 function renderState(state) {
   const ready = state.status === "ready";
@@ -19,6 +22,10 @@ function renderState(state) {
   openPageButton.disabled = !state.publicUrl;
   copyLinkButton.disabled = !state.publicUrl;
   newLinkButton.disabled = !state.localUrl;
+  appVersion.textContent = `v${state.appVersion}`;
+  appUpdateMessage.textContent = state.appUpdateMessage;
+  appUpdateButton.hidden = !state.appUpdateAvailable;
+  appUpdateButton.textContent = state.appUpdateHasInstaller ? "下载更新包" : "查看更新";
 }
 
 openPageButton.addEventListener("click", () => window.topinApp.openPage());
@@ -32,6 +39,16 @@ copyLinkButton.addEventListener("click", async () => {
   }
 });
 newLinkButton.addEventListener("click", () => window.topinApp.newLink());
+appUpdateButton.addEventListener("click", async () => {
+  appUpdateButton.disabled = true;
+  try {
+    await window.topinApp.downloadUpdate();
+  } catch (error) {
+    appUpdateMessage.textContent = error.message;
+  } finally {
+    appUpdateButton.disabled = false;
+  }
+});
 
 window.topinApp.onState(renderState);
 window.topinApp.getState().then(renderState);

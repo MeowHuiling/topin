@@ -14,12 +14,13 @@
         <span class="brand-icon" aria-hidden="true">T</span>
         <span>topin</span>
         <span class="brand-tag">桌面版</span>
+        <span id="app-version" class="version-tag">v1.1.0</span>
       </header>
 
       <section class="hero">
         <span class="eyebrow">屏幕分享 · 简单开始</span>
         <h1>把屏幕，分享给<br /><span>另一台设备。</span></h1>
-        <p>启动临时网页，在电脑浏览器里分享屏幕；手机或平板扫码即可观看。</p>
+        <p>临时网页与桌面软件共用同一投屏房间。电脑分享屏幕，手机或平板打开链接即可接收。</p>
       </section>
 
       <section class="status-card">
@@ -39,14 +40,23 @@
         </div>
       </section>
 
+      <section class="update-card" aria-live="polite">
+        <div class="update-icon" aria-hidden="true">↻</div>
+        <div class="update-copy">
+          <strong>软件更新</strong>
+          <p id="app-update-message">正在检查更新…</p>
+        </div>
+        <button id="app-update-button" class="secondary-button" type="button" hidden>下载更新包</button>
+      </section>
+
       <section class="steps">
         <h2>怎么使用</h2>
         <div><span>01</span>点击“打开投屏页面”，在桌面浏览器选择屏幕并开始分享</div>
         <div><span>02</span>把临时网页链接或房间二维码发给手机 / 平板</div>
-        <div><span>03</span>保持 Topin 桌面软件运行；网页每 5 分钟检查更新并自动刷新链接</div>
+        <div><span>03</span>保持 Topin 运行；网页有更新时自动切换，软件更新可自行选择</div>
       </section>
 
-      <footer>每次启动都会生成新的临时链接；网页更新后请重新分享。关闭软件后链接失效。</footer>
+      <footer>不更新也能继续使用。网页更新不会中断当前投屏；退出软件后临时链接失效。</footer>
     </main>
   </body>
 </html>

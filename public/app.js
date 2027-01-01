@@ -19,8 +19,19 @@ const stopSessionButton = document.querySelector("#stop-session");
 const qrInvite = document.querySelector("#qr-invite");
 const qrCode = document.querySelector("#qr-code");
 const captureQuality = document.querySelector("#capture-quality");
+const resolutionWarning = document.querySelector("#resolution-warning");
+const webUpdateBanner = document.querySelector("#web-update-banner");
+const webUpdateMessage = document.querySelector("#web-update-message");
+const webUpdateButton = document.querySelector("#web-update-button");
+const pageVersionLabel = document.querySelector("#page-version");
 
 let activeSession = null;
+let remoteResolution = null;
+let webUpdateAvailable = false;
+let servedWebVersion = "";
+let latestWebVersion = "";
+let checkingWebVersion = false;
+const loadedWebVersion = document.querySelector('meta[name="topin-web-version"]').content;
 const projectUrl = document.querySelector("#project-url");
 const requestedPublicBase = new URLSearchParams(window.location.search).get("publicBase");
 let publicBase = window.location.origin;
@@ -77,6 +88,8 @@ function showSession(role, roomCode) {
   connectionState.textContent = isHost ? "等待连接" : "正在连接";
   videoPlaceholder.hidden = false;
   liveBadge.hidden = true;
+  resolutionWarning.hidden = true;
+  remoteResolution = null;
   screenVideo.srcObject = null;
   qrInvite.hidden = !isHost;
   if (isHost) {
@@ -94,6 +107,107 @@ function showSession(role, roomCode) {
 function setStatus(message) {
   connectionState.textContent = message;
 }
+
+function getDisplayResolution() {
+  const scale = window.devicePixelRatio || 1;
+  return {
+    width: Math.round(window.screen.width * scale),
+    height: Math.round(window.screen.height * scale),
+  };
+}
+
+function updateResolutionWarning(resolution) {
+  if (resolution) remoteResolution = resolution;
+  if (activeSession?.role !== "viewer" || !remoteResolution) {
+    resolutionWarning.hidden = true;
+    return;
+  }
+
+  const display = getDisplayResolution();
+  const sourcePixels = remoteResolution.width * remoteResolution.height;
+  const displayPixels = display.width * display.height;
+  if (sourcePixels < displayPixels * 0.9) {
+    resolutionWarning.textContent = `分享设备画面为 ${remoteResolution.width}×${remoteResolution.height}，低于本设备约 ${display.width}×${display.height} 的显示能力，画面细节可能较少。`;
+  } else if (sourcePixels > displayPixels * 1.1) {
+    resolutionWarning.textContent = `分享设备画面为 ${remoteResolution.width}×${remoteResolution.height}，高于本设备约 ${display.width}×${display.height} 的显示分辨率，画面会缩放显示。`;
+  } else {
+    resolutionWarning.hidden = true;
+    return;
+  }
+  resolutionWarning.hidden = false;
+}
+
+function showWebUpdate(message) {
+  webUpdateAvailable = true;
+  webUpdateBanner.hidden = false;
+  webUpdateMessage.textContent = message;
+  webUpdateButton.disabled = Boolean(activeSession) || !latestWebVersion || latestWebVersion !== servedWebVersion;
+  webUpdateButton.textContent = activeSession
+    ? "投屏结束后更新"
+    : latestWebVersion === servedWebVersion ? "刷新网页" : "等待软件同步";
+}
+
+function reloadToLatestWebPage(force = false) {
+  if (activeSession || !latestWebVersion || latestWebVersion !== servedWebVersion) return;
+  const reloadKey = `topin-web-reloaded-${latestWebVersion}`;
+  if (!force && sessionStorage.getItem(reloadKey) === latestWebVersion) return;
+  sessionStorage.setItem(reloadKey, latestWebVersion);
+  window.location.replace(window.location.href);
+}
+
+async function checkWebPageVersion() {
+  if (checkingWebVersion) return;
+  checkingWebVersion = true;
+  try {
+    const localResponse = await fetch("/api/version", { cache: "no-store" });
+    if (!localResponse.ok) throw new Error("无法读取当前网页版本");
+    const versionInfo = await localResponse.json();
+    const localVersion = versionInfo.webVersion;
+    if (typeof localVersion !== "string" || !/^[a-f0-9]{40}$/.test(localVersion)) {
+      webUpdateBanner.hidden = true;
+      return;
+    }
+    servedWebVersion = localVersion;
+    pageVersionLabel.textContent = versionInfo.appVersion === "web"
+      ? localVersion.slice(0, 7)
+      : `${localVersion.slice(0, 7)} · 桌面 v${versionInfo.appVersion}`;
+
+    const remoteResponse = await fetch("https://api.github.com/repos/MeowHuiling/topin/commits/main", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!remoteResponse.ok) throw new Error(`GitHub 返回 HTTP ${remoteResponse.status}`);
+    const latest = (await remoteResponse.json()).sha;
+    if (typeof latest !== "string" || !/^[a-f0-9]{40}$/.test(latest)) {
+      throw new Error("GitHub 返回了无效版本号");
+    }
+    latestWebVersion = latest;
+
+    if (localVersion !== latest || loadedWebVersion !== latest) {
+      showWebUpdate(localVersion !== latest
+        ? "检测到新网页，软件正在后台同步；当前投屏可继续使用。"
+        : "当前页面不是最新版本，正在切换到最新网页。");
+      if (localVersion === latest) reloadToLatestWebPage();
+    } else {
+      webUpdateAvailable = false;
+      webUpdateBanner.hidden = true;
+    }
+  } catch (error) {
+    console.warn("Could not check the current casting page version.", error);
+  } finally {
+    checkingWebVersion = false;
+  }
+}
+
+webUpdateButton.addEventListener("click", () => {
+  if (activeSession) {
+    showWebUpdate("当前投屏不会中断；结束后将自动切换到最新版。");
+    return;
+  }
+  reloadToLatestWebPage(true);
+});
+
+window.addEventListener("resize", () => updateResolutionWarning());
 
 async function postJson(path, payload) {
   const response = await fetch(path, {
@@ -194,7 +308,6 @@ async function requestHighQualityVideo(peer) {
   const parameters = sender.getParameters();
   const encoding = parameters.encodings?.[0];
   if (!encoding) return;
-  encoding.maxBitrate = 25_000_000;
   encoding.maxFramerate = 60;
   encoding.scaleResolutionDownBy = 1;
   try {
@@ -227,6 +340,10 @@ async function negotiateHost() {
     const offer = await peer.createOffer();
     await peer.setLocalDescription(offer);
     await sendSignal("offer", peer.localDescription);
+    const trackSettings = activeSession.stream.getVideoTracks()[0]?.getSettings();
+    if (trackSettings?.width && trackSettings?.height) {
+      await sendSignal("resolution", { width: trackSettings.width, height: trackSettings.height });
+    }
     setStatus("正在连接接收设备…");
     videoMessage.textContent = "正在建立安全连接…";
   } catch (error) {
@@ -251,6 +368,11 @@ async function handleSignal(message) {
     } else {
       await stopSession("分享端已结束投屏");
     }
+    return;
+  }
+
+  if (message.type === "resolution" && activeSession.role === "viewer") {
+    updateResolutionWarning(message.payload);
     return;
   }
 
@@ -318,8 +440,6 @@ async function startHost() {
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
       video: {
-        width: { ideal: 3840 },
-        height: { ideal: 2160 },
         frameRate: { ideal: 60, max: 60 },
       },
       audio: false,
@@ -344,7 +464,17 @@ async function startHost() {
     const settings = videoTrack.getSettings();
     captureQuality.textContent = settings.width && settings.height
       ? `${settings.width}×${settings.height}${settings.frameRate ? ` · ${Math.round(settings.frameRate)} FPS` : ""}`
-      : "目标 4K · 60 FPS";
+      : "自动匹配当前屏幕分辨率";
+    videoTrack.addEventListener("resize", () => {
+      const currentSettings = videoTrack.getSettings();
+      if (currentSettings.width && currentSettings.height) {
+        captureQuality.textContent = `${currentSettings.width}×${currentSettings.height}${currentSettings.frameRate ? ` · ${Math.round(currentSettings.frameRate)} FPS` : ""}`;
+        if (activeSession?.peer?.connectionState === "connected") {
+          sendSignal("resolution", { width: currentSettings.width, height: currentSettings.height })
+            .catch(showConnectionError);
+        }
+      }
+    });
     videoTrack.addEventListener("ended", () => stopSession("屏幕分享已停止"), { once: true });
     setBusy(true);
     pollSignals();
@@ -401,6 +531,7 @@ async function stopSession(message = "投屏已结束") {
   const notice = leaveFailed ? "本机已停止；服务器暂时无法同步结束房间。" : message === "投屏已结束" ? "" : message;
   if (session.role === "host") showHostError(notice);
   else showError(notice);
+  if (webUpdateAvailable) void checkWebPageVersion();
 }
 
 refreshCodeButton.addEventListener("click", updateRoomCode);
@@ -437,6 +568,8 @@ joinForm.addEventListener("submit", async (event) => {
 stopSessionButton.addEventListener("click", () => stopSession());
 
 updateRoomCode();
+void checkWebPageVersion();
+setInterval(checkWebPageVersion, 5 * 60 * 1000);
 
 const inviteCode = new URLSearchParams(window.location.search).get("room");
 if (inviteCode !== null) {

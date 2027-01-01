@@ -4,7 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f5f7fb" />
-    <meta name="description" content="Topin 网页投屏支持 6 位数字连接码、扫码加入，并尽可能提供 4K 60 FPS 屏幕分享。" />
+    <meta name="description" content="Topin 网页投屏支持 6 位数字连接码、扫码加入，并自动匹配分享设备的可用分辨率。" />
+    <meta name="topin-web-version" content="__TOPIN_WEB_VERSION__" />
     <title>Topin — 轻松投屏，即刻共享</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/styles.css" />
@@ -25,6 +26,14 @@
       </header>
 
       <main>
+        <section id="web-update-banner" class="web-update-banner" role="status" aria-live="polite" hidden>
+          <div>
+            <strong>发现网页更新</strong>
+            <span id="web-update-message">正在准备最新网页…</span>
+          </div>
+          <button id="web-update-button" type="button">刷新网页</button>
+        </section>
+
         <section class="intro">
           <div class="eyebrow"><span class="eyebrow-icon">✳</span> 让每块屏幕，都近在眼前</div>
           <h1>好内容，值得<br /><span>大屏分享。</span></h1>
@@ -45,7 +54,7 @@
               <span class="card-label">分享你的屏幕</span>
             </div>
             <h2>发起投屏</h2>
-            <p class="card-copy">选择一个窗口或整个屏幕，让其他设备即时观看，最高支持 4K / 60 FPS。</p>
+            <p class="card-copy">选择窗口或整个屏幕，自动使用当前显示器可用的最高分辨率；帧率以设备和浏览器能力为准。</p>
             <div class="room-row">
               <div class="room-code-wrap">
                 <span class="field-label">6 位连接码</span>
@@ -100,6 +109,7 @@
             </div>
             <div id="qr-code" class="qr-code"></div>
           </div>
+          <div id="resolution-warning" class="resolution-warning" role="status" aria-live="polite" hidden></div>
           <div class="video-frame">
             <video id="screen-video" autoplay playsinline></video>
             <div id="video-placeholder" class="video-placeholder">
@@ -110,7 +120,7 @@
           </div>
           <div class="session-meta">
             <span>房间码 <strong id="active-code"></strong></span>
-            <span><span id="capture-quality">最高 4K · 60 FPS</span>　<span id="connection-state">等待连接</span></span>
+            <span><span id="capture-quality">自动匹配当前屏幕分辨率</span>　<span id="connection-state">等待连接</span></span>
           </div>
         </section>
 
@@ -125,7 +135,7 @@
 
       <footer>
         <span>© 2025 topin</span>
-        <span>屏幕内容通过点对点连接传输</span>
+        <span>网页版本 <strong id="page-version">检查中</strong> · 屏幕内容点对点传输</span>
       </footer>
     </div>
   </body>

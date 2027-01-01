@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const net = require("node:net");
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
@@ -42,12 +44,36 @@ async function postJson(url, payload) {
 test("the web signaling server relays a session between either client", async (t) => {
   const port = await getAvailablePort();
   const origin = `http://127.0.0.1:${port}`;
+  const versionDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "topin-server-version-"));
+  const version = "a".repeat(40);
+  const versionFile = path.join(versionDirectory, "public-version");
+  fs.writeFileSync(versionFile, version);
   const child = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], {
-    env: { ...process.env, PORT: String(port) },
+    env: {
+      ...process.env,
+      PORT: String(port),
+      TOPIN_PUBLIC_VERSION_FILE: versionFile,
+      TOPIN_APP_VERSION: "1.1.0",
+    },
     stdio: "ignore",
   });
-  t.after(() => child.kill());
+  t.after(() => {
+    child.kill();
+    fs.rmSync(versionDirectory, { recursive: true, force: true });
+  });
   await waitForServer(origin, child);
+
+  const versionResponse = await fetch(`${origin}/api/version`);
+  assert.deepEqual(await versionResponse.json(), { webVersion: version, appVersion: "1.1.0" });
+  const pageResponse = await fetch(origin);
+  assert.match(await pageResponse.text(), new RegExp(`<meta name="topin-web-version" content="${version}"`));
+
+  const updatedVersion = "b".repeat(40);
+  fs.writeFileSync(versionFile, updatedVersion);
+  const updatedVersionResponse = await fetch(`${origin}/api/version`);
+  assert.equal((await updatedVersionResponse.json()).webVersion, updatedVersion);
+  const updatedPageResponse = await fetch(origin);
+  assert.match(await updatedPageResponse.text(), new RegExp(`<meta name="topin-web-version" content="${updatedVersion}"`));
 
   const room = "123456";
   const hostJoin = await postJson(`${origin}/api/join`, { room, role: "host" });
@@ -67,4 +93,25 @@ test("the web signaling server relays a session between either client", async (t
   await postJson(`${origin}/api/signal`, { room, role: "viewer", type: "answer", payload: answer });
   const answerPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`);
   assert.deepEqual((await answerPoll.json()).messages, [{ type: "answer", payload: answer }]);
+
+  const resolution = { width: 2560, height: 1440 };
+  await postJson(`${origin}/api/signal`, { room, role: "host", type: "resolution", payload: resolution });
+  const resolutionPoll = await fetch(`${origin}/api/poll?room=${room}&role=viewer`);
+  assert.deepEqual((await resolutionPoll.json()).messages, [{ type: "resolution", payload: resolution }]);
+
+  const invalidResolution = await postJson(`${origin}/api/signal`, {
+    room,
+    role: "host",
+    type: "resolution",
+    payload: { width: 100_000, height: 1440 },
+  });
+  assert.equal(invalidResolution.response.status, 400);
+
+  const viewerResolution = await postJson(`${origin}/api/signal`, {
+    room,
+    role: "viewer",
+    type: "resolution",
+    payload: resolution,
+  });
+  assert.equal(viewerResolution.response.status, 400);
 });

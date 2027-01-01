@@ -48,6 +48,13 @@ function validRoom(room) {
   return typeof room === "string" && /^\d{6}$/.test(room);
 }
 
+function currentPublicVersion() {
+  const versionFile = process.env.TOPIN_PUBLIC_VERSION_FILE;
+  if (!versionFile || !fs.existsSync(versionFile)) return "unknown";
+  const version = fs.readFileSync(versionFile, "utf8").trim();
+  return /^[a-f0-9]{40}$/.test(version) ? version : "unknown";
+}
+
 function cleanRoom(roomCode) {
   const room = rooms.get(roomCode);
   if (room && !room.host && !room.viewer && room.pollers.size === 0) {
@@ -104,6 +111,13 @@ function leave(roomCode, role) {
 
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host}`);
+
+  if (request.method === "GET" && url.pathname === "/api/version") {
+    return sendJson(response, 200, {
+      webVersion: currentPublicVersion(),
+      appVersion: process.env.TOPIN_APP_VERSION || "web",
+    });
+  }
 
   if (request.method === "GET" && url.pathname === "/api/poll") {
     const roomCode = url.searchParams.get("room");
@@ -180,8 +194,15 @@ const server = http.createServer(async (request, response) => {
         const recipient = role === "host" ? "viewer" : "host";
         const { type, payload } = body;
         if (!room?.[role] || !room[recipient]) return sendJson(response, 409, { error: "接收设备尚未连接" });
-        if (!["offer", "answer", "candidate"].includes(type)) {
+        if (!["offer", "answer", "candidate", "resolution"].includes(type)) {
           return sendJson(response, 400, { error: "不支持的信令类型" });
+        }
+        if (type === "resolution") {
+          const { width, height } = payload || {};
+          if (role !== "host" || !Number.isInteger(width) || !Number.isInteger(height)
+            || width < 1 || height < 1 || width > 16_384 || height > 16_384) {
+            return sendJson(response, 400, { error: "分享设备分辨率无效" });
+          }
         }
         deliver(room, recipient, { type, payload });
         return sendJson(response, 202, { ok: true });
@@ -209,6 +230,10 @@ const server = http.createServer(async (request, response) => {
       "Content-Type": MIME_TYPES[path.extname(filePath)] || "application/octet-stream",
       "Cache-Control": "no-cache",
     });
+    if (path.basename(filePath) === "index.html") {
+      response.end(content.toString("utf8").replaceAll("__TOPIN_WEB_VERSION__", currentPublicVersion()));
+      return;
+    }
     response.end(content);
   });
 });
