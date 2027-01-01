@@ -198,6 +198,7 @@ async function downloadAppUpdate() {
   const downloadedPath = await downloadInstaller({
     installerUrl: appUpdateInfo.installerUrl,
     installerName: appUpdateInfo.installerName,
+    installerSha256: appUpdateInfo.installerSha256,
     downloadsDirectory: app.getPath("downloads"),
     onProgress: ({ percent }) => {
       updateState({

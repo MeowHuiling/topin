@@ -1,9 +1,15 @@
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { Readable, Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 
 const RELEASE_API = "https://api.github.com/repos/MeowHuiling/topin/releases/latest";
+const TRUSTED_DOWNLOAD_HOSTS = new Set([
+  "github.com",
+  "release-assets.githubusercontent.com",
+  "objects.githubusercontent.com",
+]);
 
 function parseVersion(value) {
   const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(value || "");
@@ -39,6 +45,11 @@ function validateGitHubUrl(value, prefix) {
   return url.toString();
 }
 
+function parseSha256Digest(value) {
+  const match = /^sha256:([a-f0-9]{64})$/i.exec(value || "");
+  return match && match[0] === value ? match[1].toLowerCase() : "";
+}
+
 async function checkForAppUpdate({
   currentVersion,
   platform = process.platform,
@@ -60,6 +71,10 @@ async function checkForAppUpdate({
   const asset = available && installerName
     ? release.assets?.find((item) => item.name === installerName)
     : null;
+  const installerSha256 = parseSha256Digest(asset?.digest);
+  if (asset && !installerSha256) {
+    throw new Error("GitHub did not provide a valid SHA-256 digest for the installer");
+  }
 
   return {
     available,
@@ -67,6 +82,7 @@ async function checkForAppUpdate({
     latestVersion,
     releaseUrl,
     installerName: asset?.name || "",
+    installerSha256,
     installerUrl: asset
       ? validateGitHubUrl(asset.browser_download_url, `/MeowHuiling/topin/releases/download/${release.tag_name}/`)
       : "",
@@ -76,6 +92,7 @@ async function checkForAppUpdate({
 async function downloadInstaller({
   installerUrl,
   installerName,
+  installerSha256,
   downloadsDirectory,
   fetchImpl = fetch,
   onProgress = () => {},
@@ -86,6 +103,9 @@ async function downloadInstaller({
     || url.hostname !== "github.com"
     || !url.pathname.startsWith("/MeowHuiling/topin/releases/download/")
     || !/^Topin[.A-Za-z0-9_-]*\.(?:exe|dmg|AppImage)$/.test(installerName)
+    || typeof installerSha256 !== "string"
+    || installerSha256.length !== 64
+    || !/^[a-f0-9]{64}$/i.test(installerSha256 || "")
   ) {
     throw new Error("GitHub returned an unsafe installer download");
   }
@@ -97,7 +117,7 @@ async function downloadInstaller({
   if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
   if (!response.body) throw new Error("GitHub returned an empty installer download");
   const responseHost = new URL(response.url || url).hostname;
-  if (responseHost !== "github.com" && !responseHost.endsWith(".githubusercontent.com")) {
+  if (!TRUSTED_DOWNLOAD_HOSTS.has(responseHost)) {
     throw new Error("GitHub redirected the installer to an untrusted host");
   }
 
@@ -106,9 +126,11 @@ async function downloadInstaller({
   const temporary = `${destination}.part`;
   const total = Number(response.headers.get("content-length")) || 0;
   let received = 0;
+  const digest = crypto.createHash("sha256");
   const progress = new Transform({
     transform(chunk, _encoding, callback) {
       received += chunk.length;
+      digest.update(chunk);
       onProgress({
         received,
         total,
@@ -120,6 +142,9 @@ async function downloadInstaller({
 
   try {
     await pipeline(Readable.fromWeb(response.body), progress, fs.createWriteStream(temporary, { flags: "wx" }));
+    if (digest.digest("hex") !== installerSha256.toLowerCase()) {
+      throw new Error("Installer SHA-256 verification failed");
+    }
     fs.renameSync(temporary, destination);
     return destination;
   } catch (error) {

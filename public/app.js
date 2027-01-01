@@ -368,10 +368,13 @@ webUpdateButton.addEventListener("click", () => {
 
 window.addEventListener("resize", () => updateResolutionWarning());
 
-async function postJson(path, payload) {
+async function postJson(path, payload, token = "") {
   const response = await fetch(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify(payload),
   });
   const result = await response.json();
@@ -381,12 +384,13 @@ async function postJson(path, payload) {
 
 async function sendSignal(type, payload) {
   if (!activeSession || activeSession.stopped) return;
+  const session = activeSession;
   await postJson("/api/signal", {
-    room: activeSession.room,
-    role: activeSession.role,
+    room: session.room,
+    role: session.role,
     type,
     payload,
-  });
+  }, session.token);
 }
 
 function closePeerConnection() {
@@ -568,7 +572,10 @@ async function pollSignals() {
     const session = activeSession;
     try {
       const query = new URLSearchParams({ room: session.room, role: session.role });
-      const response = await fetch(`/api/poll?${query}`, { signal: session.pollAbort.signal });
+      const response = await fetch(`/api/poll?${query}`, {
+        headers: { Authorization: `Bearer ${session.token}` },
+        signal: session.pollAbort.signal,
+      });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "房间连接已失效");
       for (const message of result.messages) await handleSignal(message);
@@ -609,12 +616,13 @@ async function startHost() {
       audio: false,
     });
     const room = hostCode.textContent;
-    await postJson("/api/join", { room, role: "host" });
+    const joined = await postJson("/api/join", { room, role: "host" });
     const videoTrack = stream.getVideoTracks()[0];
     const initialSettings = videoTrack.getSettings();
     activeSession = {
       room,
       role: "host",
+      token: joined.token,
       stream,
       sourceFrameRate: Number.isFinite(initialSettings.frameRate) && initialSettings.frameRate > 0
         ? initialSettings.frameRate
@@ -669,10 +677,11 @@ async function startHost() {
 }
 
 async function joinRoom(room) {
-  await postJson("/api/join", { room, role: "viewer" });
+  const joined = await postJson("/api/join", { room, role: "viewer" });
   activeSession = {
     room,
     role: "viewer",
+    token: joined.token,
     stream: null,
     peer: null,
     pendingCandidates: [],
@@ -703,7 +712,7 @@ async function stopSession(message = "投屏已结束") {
   qrInvite.hidden = true;
   let leaveFailed = false;
   try {
-    await postJson("/api/leave", { room: session.room, role: session.role });
+    await postJson("/api/leave", { room: session.room, role: session.role }, session.token);
   } catch (error) {
     leaveFailed = true;
     console.warn("Could not notify the signaling server that this session ended.", error);

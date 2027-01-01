@@ -32,10 +32,10 @@ async function waitForServer(url, child) {
   throw new Error("Signaling server did not start in time.");
 }
 
-async function postJson(url, payload) {
+async function postJson(url, payload, headers = {}) {
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(payload),
   });
   return { response, body: await response.json() };
@@ -82,28 +82,57 @@ test("the web signaling server relays a session between either client", async (t
   const updatedPageResponse = await fetch(origin);
   assert.match(await updatedPageResponse.text(), new RegExp(`<meta name="topin-web-version" content="${updatedVersion}"`));
 
+  const oversizedRequest = await fetch(`${origin}/api/join`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ room: "123456", role: "host", ignored: "x".repeat(17_000) }),
+  });
+  assert.equal(oversizedRequest.status, 413);
+
   const room = "123456";
   const hostJoin = await postJson(`${origin}/api/join`, { room, role: "host" });
   assert.equal(hostJoin.response.status, 201);
+  const hostToken = hostJoin.body.token;
+  assert.equal(typeof hostToken, "string");
+  assert.equal(hostToken.length, 43);
   const viewerJoin = await postJson(`${origin}/api/join`, { room, role: "viewer" });
   assert.equal(viewerJoin.response.status, 200);
+  const viewerToken = viewerJoin.body.token;
+  assert.equal(typeof viewerToken, "string");
+  assert.notEqual(viewerToken, hostToken);
+  const hostAuth = { Authorization: `Bearer ${hostToken}` };
+  const viewerAuth = { Authorization: `Bearer ${viewerToken}` };
 
-  const hostPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`);
+  const unauthenticatedPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`);
+  assert.equal(unauthenticatedPoll.status, 403);
+  const hostPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`, { headers: hostAuth });
   assert.deepEqual((await hostPoll.json()).messages, [{ type: "peer-joined" }]);
 
   const offer = { type: "offer", sdp: "test-offer" };
-  await postJson(`${origin}/api/signal`, { room, role: "host", type: "offer", payload: offer });
-  const viewerPoll = await fetch(`${origin}/api/poll?room=${room}&role=viewer`);
+  const unauthorizedLeave = await postJson(`${origin}/api/leave`, { room, role: "host" }, viewerAuth);
+  assert.equal(unauthorizedLeave.response.status, 403);
+  const unauthorizedSignal = await postJson(
+    `${origin}/api/signal`,
+    { room, role: "host", type: "offer", payload: offer },
+    viewerAuth,
+  );
+  assert.equal(unauthorizedSignal.response.status, 403);
+  await postJson(`${origin}/api/signal`, { room, role: "host", type: "offer", payload: offer }, hostAuth);
+  const viewerPoll = await fetch(`${origin}/api/poll?room=${room}&role=viewer`, { headers: viewerAuth });
   assert.deepEqual((await viewerPoll.json()).messages, [{ type: "offer", payload: offer }]);
 
   const answer = { type: "answer", sdp: "test-answer" };
-  await postJson(`${origin}/api/signal`, { room, role: "viewer", type: "answer", payload: answer });
-  const answerPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`);
+  await postJson(`${origin}/api/signal`, { room, role: "viewer", type: "answer", payload: answer }, viewerAuth);
+  const answerPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`, { headers: hostAuth });
   assert.deepEqual((await answerPoll.json()).messages, [{ type: "answer", payload: answer }]);
 
   const resolution = { width: 2560, height: 1440, frameRate: 120 };
-  await postJson(`${origin}/api/signal`, { room, role: "host", type: "resolution", payload: resolution });
-  const resolutionPoll = await fetch(`${origin}/api/poll?room=${room}&role=viewer`);
+  await postJson(
+    `${origin}/api/signal`,
+    { room, role: "host", type: "resolution", payload: resolution },
+    hostAuth,
+  );
+  const resolutionPoll = await fetch(`${origin}/api/poll?room=${room}&role=viewer`, { headers: viewerAuth });
   assert.deepEqual((await resolutionPoll.json()).messages, [{ type: "resolution", payload: resolution }]);
 
   const invalidResolution = await postJson(`${origin}/api/signal`, {
@@ -111,7 +140,7 @@ test("the web signaling server relays a session between either client", async (t
     role: "host",
     type: "resolution",
     payload: { width: 100_000, height: 1440 },
-  });
+  }, hostAuth);
   assert.equal(invalidResolution.response.status, 400);
 
   const invalidFrameRate = await postJson(`${origin}/api/signal`, {
@@ -119,7 +148,7 @@ test("the web signaling server relays a session between either client", async (t
     role: "host",
     type: "resolution",
     payload: { width: 2560, height: 1440, frameRate: 1_001 },
-  });
+  }, hostAuth);
   assert.equal(invalidFrameRate.response.status, 400);
 
   const viewerResolution = await postJson(`${origin}/api/signal`, {
@@ -127,13 +156,65 @@ test("the web signaling server relays a session between either client", async (t
     role: "viewer",
     type: "resolution",
     payload: resolution,
-  });
+  }, viewerAuth);
   assert.equal(viewerResolution.response.status, 400);
 
-  const viewerLeave = await postJson(`${origin}/api/leave`, { room, role: "viewer" });
+  const viewerLeave = await postJson(`${origin}/api/leave`, { room, role: "viewer" }, viewerAuth);
   assert.equal(viewerLeave.response.status, 200);
-  const peerLeftPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`);
+  const peerLeftPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`, { headers: hostAuth });
   assert.deepEqual((await peerLeftPoll.json()).messages, [{ type: "peer-left" }]);
-  const hostLeave = await postJson(`${origin}/api/leave`, { room, role: "host" });
+  const hostLeave = await postJson(`${origin}/api/leave`, { room, role: "host" }, hostAuth);
   assert.equal(hostLeave.response.status, 200);
+
+  const suspiciousClient = { "CF-Connecting-IP": "198.51.100.10" };
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const failedJoin = await postJson(`${origin}/api/join`, { room: "654321", role: "viewer" }, suspiciousClient);
+    assert.equal(failedJoin.response.status, 404);
+  }
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const limitedJoin = await postJson(`${origin}/api/join`, { room: "654321", role: "viewer" }, suspiciousClient);
+    assert.equal(limitedJoin.response.status, 429);
+  }
+  const blockedPoll = await fetch(`${origin}/api/poll?room=123456&role=host`, { headers: suspiciousClient });
+  assert.equal(blockedPoll.status, 429);
+  const stillAvailable = await fetch(`${origin}/api/version`, { headers: suspiciousClient });
+  assert.equal(stillAvailable.status, 200);
+
+  const queueRoom = "456789";
+  const queueHost = { "CF-Connecting-IP": "198.51.100.20" };
+  const queueViewer = { "CF-Connecting-IP": "198.51.100.21" };
+  const queueHostJoin = await postJson(`${origin}/api/join`, { room: queueRoom, role: "host" }, queueHost);
+  assert.equal(queueHostJoin.response.status, 201);
+  const queueViewerJoin = await postJson(`${origin}/api/join`, { room: queueRoom, role: "viewer" }, queueViewer);
+  assert.equal(queueViewerJoin.response.status, 200);
+  const queueHostAuth = { ...queueHost, Authorization: `Bearer ${queueHostJoin.body.token}` };
+  const queueViewerAuth = { ...queueViewer, Authorization: `Bearer ${queueViewerJoin.body.token}` };
+  const largeSignal = { sdp: "x".repeat(12_000) };
+  let queueLimitResponse;
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    const signal = await postJson(`${origin}/api/signal`, {
+      room: queueRoom,
+      role: "viewer",
+      type: "offer",
+      payload: largeSignal,
+    }, queueViewerAuth);
+    if (signal.response.status === 429) {
+      queueLimitResponse = signal.response;
+      break;
+    }
+    assert.equal(signal.response.status, 202);
+  }
+  assert.equal(queueLimitResponse?.status, 429);
+  const queuedMessages = await fetch(
+    `${origin}/api/poll?room=${queueRoom}&role=host`,
+    { headers: queueHostAuth },
+  );
+  assert.equal(queuedMessages.status, 200);
+  const afterDrain = await postJson(`${origin}/api/signal`, {
+    room: queueRoom,
+    role: "viewer",
+    type: "offer",
+    payload: largeSignal,
+  }, queueViewerAuth);
+  assert.equal(afterDrain.response.status, 202);
 });
