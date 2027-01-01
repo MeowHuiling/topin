@@ -3,6 +3,8 @@ plugins {
 }
 
 def androidKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+def topinVersionCode = (System.getenv("TOPIN_VERSION_CODE") ?: "1").toInteger()
+def topinVersionName = System.getenv("TOPIN_VERSION") ?: "1.1.0"
 
 android {
     namespace "com.meowhuiling.topin"
@@ -23,8 +25,8 @@ android {
         applicationId "com.meowhuiling.topin"
         minSdk 26
         targetSdk 35
-        versionCode (System.getenv("TOPIN_VERSION_CODE") ?: "1").toInteger()
-        versionName (System.getenv("TOPIN_VERSION") ?: "1.1.0")
+        versionCode topinVersionCode
+        versionName topinVersionName
     }
 
     compileOptions {
