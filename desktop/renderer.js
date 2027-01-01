@@ -9,6 +9,37 @@ const newLinkButton = document.querySelector("#new-link");
 const appVersion = document.querySelector("#app-version");
 const appUpdateMessage = document.querySelector("#app-update-message");
 const appUpdateButton = document.querySelector("#app-update-button");
+const glassOpacityInput = document.querySelector("#glass-opacity");
+const glassOpacityValue = document.querySelector("#glass-opacity-value");
+const minimizeWindowButton = document.querySelector("#minimize-window");
+
+let glassOpacityPersistenceAvailable = true;
+let storedGlassOpacity = Number.NaN;
+try {
+  storedGlassOpacity = Number(window.localStorage.getItem("topin-glass-opacity"));
+} catch (error) {
+  glassOpacityPersistenceAvailable = false;
+  console.warn("Could not read the saved glass opacity setting.", error);
+}
+if (storedGlassOpacity >= 35 && storedGlassOpacity <= 95) glassOpacityInput.value = String(storedGlassOpacity);
+
+function applyGlassOpacity(value) {
+  const opacity = Number(value);
+  document.documentElement.style.setProperty("--glass-alpha", (opacity / 100).toFixed(2));
+  glassOpacityValue.textContent = `${opacity}%`;
+  if (glassOpacityPersistenceAvailable) {
+    try {
+      window.localStorage.setItem("topin-glass-opacity", String(opacity));
+    } catch (error) {
+      glassOpacityPersistenceAvailable = false;
+      console.warn("Could not save the glass opacity setting.", error);
+    }
+  }
+}
+
+glassOpacityInput.addEventListener("input", () => applyGlassOpacity(glassOpacityInput.value));
+minimizeWindowButton.addEventListener("click", () => window.topinApp.minimizeWindow());
+applyGlassOpacity(glassOpacityInput.value);
 
 function renderState(state) {
   const ready = state.status === "ready";

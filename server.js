@@ -198,9 +198,10 @@ const server = http.createServer(async (request, response) => {
           return sendJson(response, 400, { error: "不支持的信令类型" });
         }
         if (type === "resolution") {
-          const { width, height } = payload || {};
+          const { width, height, frameRate } = payload || {};
           if (role !== "host" || !Number.isInteger(width) || !Number.isInteger(height)
-            || width < 1 || height < 1 || width > 16_384 || height > 16_384) {
+            || width < 1 || height < 1 || width > 16_384 || height > 16_384
+            || (frameRate !== undefined && (!Number.isFinite(frameRate) || frameRate <= 0 || frameRate > 1_000))) {
             return sendJson(response, 400, { error: "分享设备分辨率无效" });
           }
         }

@@ -94,7 +94,7 @@ test("the web signaling server relays a session between either client", async (t
   const answerPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`);
   assert.deepEqual((await answerPoll.json()).messages, [{ type: "answer", payload: answer }]);
 
-  const resolution = { width: 2560, height: 1440 };
+  const resolution = { width: 2560, height: 1440, frameRate: 120 };
   await postJson(`${origin}/api/signal`, { room, role: "host", type: "resolution", payload: resolution });
   const resolutionPoll = await fetch(`${origin}/api/poll?room=${room}&role=viewer`);
   assert.deepEqual((await resolutionPoll.json()).messages, [{ type: "resolution", payload: resolution }]);
@@ -107,6 +107,14 @@ test("the web signaling server relays a session between either client", async (t
   });
   assert.equal(invalidResolution.response.status, 400);
 
+  const invalidFrameRate = await postJson(`${origin}/api/signal`, {
+    room,
+    role: "host",
+    type: "resolution",
+    payload: { width: 2560, height: 1440, frameRate: 1_001 },
+  });
+  assert.equal(invalidFrameRate.response.status, 400);
+
   const viewerResolution = await postJson(`${origin}/api/signal`, {
     room,
     role: "viewer",
@@ -114,4 +122,11 @@ test("the web signaling server relays a session between either client", async (t
     payload: resolution,
   });
   assert.equal(viewerResolution.response.status, 400);
+
+  const viewerLeave = await postJson(`${origin}/api/leave`, { room, role: "viewer" });
+  assert.equal(viewerLeave.response.status, 200);
+  const peerLeftPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`);
+  assert.deepEqual((await peerLeftPoll.json()).messages, [{ type: "peer-left" }]);
+  const hostLeave = await postJson(`${origin}/api/leave`, { room, role: "host" });
+  assert.equal(hostLeave.response.status, 200);
 });

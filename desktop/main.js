@@ -249,6 +249,9 @@ function createWindow() {
 }
 
 ipcMain.handle("topin:get-state", () => state);
+ipcMain.handle("topin:minimize-window", () => {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
+});
 ipcMain.handle("topin:open-page", async () => {
   if (!publicUrl) throw new Error("临时网页还未就绪。");
   const localUrl = new URL(`http://127.0.0.1:${serverPort}/`);

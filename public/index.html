@@ -22,6 +22,13 @@
         <div class="topbar-right">
           <span class="online-dot"></span>
           <span>简单 · 即时 · 安全</span>
+          <details class="appearance-control">
+            <summary>外观</summary>
+            <div class="appearance-panel">
+              <label for="glass-opacity">玻璃透明度 <output id="glass-opacity-value">78%</output></label>
+              <input id="glass-opacity" type="range" min="35" max="95" step="5" value="78" />
+            </div>
+          </details>
         </div>
       </header>
 
@@ -100,7 +107,7 @@
               <span id="session-kicker" class="session-kicker">正在连接</span>
               <h2 id="session-title">准备好了吗？</h2>
             </div>
-            <button id="stop-session" class="stop-button" type="button">结束投屏</button>
+            <button id="picture-in-picture" class="stop-button" type="button" hidden>画面小窗</button>
           </div>
           <div id="qr-invite" class="qr-invite" hidden>
             <div class="qr-copy">
@@ -117,6 +124,12 @@
               <span id="video-message">等待对方加入…</span>
             </div>
             <span id="live-badge" class="live-badge" hidden><span></span> LIVE</span>
+            <div class="session-hud">
+              <span id="session-duration">已投屏 00:00:00</span>
+              <span id="session-latency">延迟 --</span>
+              <span id="session-fps">FPS --</span>
+              <button id="stop-session" class="hud-stop-button" type="button">停止投屏</button>
+            </div>
           </div>
           <div class="session-meta">
             <span>房间码 <strong id="active-code"></strong></span>

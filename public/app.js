@@ -16,6 +16,10 @@ const liveBadge = document.querySelector("#live-badge");
 const activeCode = document.querySelector("#active-code");
 const connectionState = document.querySelector("#connection-state");
 const stopSessionButton = document.querySelector("#stop-session");
+const pictureInPictureButton = document.querySelector("#picture-in-picture");
+const sessionDuration = document.querySelector("#session-duration");
+const sessionLatency = document.querySelector("#session-latency");
+const sessionFps = document.querySelector("#session-fps");
 const qrInvite = document.querySelector("#qr-invite");
 const qrCode = document.querySelector("#qr-code");
 const captureQuality = document.querySelector("#capture-quality");
@@ -24,6 +28,8 @@ const webUpdateBanner = document.querySelector("#web-update-banner");
 const webUpdateMessage = document.querySelector("#web-update-message");
 const webUpdateButton = document.querySelector("#web-update-button");
 const pageVersionLabel = document.querySelector("#page-version");
+const glassOpacityInput = document.querySelector("#glass-opacity");
+const glassOpacityValue = document.querySelector("#glass-opacity-value");
 
 let activeSession = null;
 let remoteResolution = null;
@@ -31,6 +37,32 @@ let webUpdateAvailable = false;
 let servedWebVersion = "";
 let latestWebVersion = "";
 let checkingWebVersion = false;
+let glassOpacityPersistenceAvailable = true;
+let storedGlassOpacity = Number.NaN;
+try {
+  storedGlassOpacity = Number(window.localStorage.getItem("topin-glass-opacity"));
+} catch (error) {
+  glassOpacityPersistenceAvailable = false;
+  console.warn("Could not read the saved glass opacity setting.", error);
+}
+if (storedGlassOpacity >= 35 && storedGlassOpacity <= 95) glassOpacityInput.value = String(storedGlassOpacity);
+
+function applyGlassOpacity(value) {
+  const opacity = Number(value);
+  document.documentElement.style.setProperty("--glass-alpha", (opacity / 100).toFixed(2));
+  glassOpacityValue.textContent = `${opacity}%`;
+  if (glassOpacityPersistenceAvailable) {
+    try {
+      window.localStorage.setItem("topin-glass-opacity", String(opacity));
+    } catch (error) {
+      glassOpacityPersistenceAvailable = false;
+      console.warn("Could not save the glass opacity setting.", error);
+    }
+  }
+}
+
+glassOpacityInput.addEventListener("input", () => applyGlassOpacity(glassOpacityInput.value));
+applyGlassOpacity(glassOpacityInput.value);
 const loadedWebVersion = document.querySelector('meta[name="topin-web-version"]').content;
 const projectUrl = document.querySelector("#project-url");
 const requestedPublicBase = new URLSearchParams(window.location.search).get("publicBase");
@@ -88,6 +120,8 @@ function showSession(role, roomCode) {
   connectionState.textContent = isHost ? "等待连接" : "正在连接";
   videoPlaceholder.hidden = false;
   liveBadge.hidden = true;
+  pictureInPictureButton.hidden = !document.pictureInPictureEnabled;
+  pictureInPictureButton.textContent = "画面小窗";
   resolutionWarning.hidden = true;
   remoteResolution = null;
   screenVideo.srcObject = null;
@@ -101,6 +135,7 @@ function showSession(role, roomCode) {
       qrCode.textContent = error.message;
     }
   }
+  startSessionHud(activeSession);
   sessionPanel.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
@@ -126,15 +161,98 @@ function updateResolutionWarning(resolution) {
   const display = getDisplayResolution();
   const sourcePixels = remoteResolution.width * remoteResolution.height;
   const displayPixels = display.width * display.height;
+  const warnings = [];
   if (sourcePixels < displayPixels * 0.9) {
-    resolutionWarning.textContent = `分享设备画面为 ${remoteResolution.width}×${remoteResolution.height}，低于本设备约 ${display.width}×${display.height} 的显示能力，画面细节可能较少。`;
+    warnings.push(`分享设备画面为 ${remoteResolution.width}×${remoteResolution.height}，低于本设备约 ${display.width}×${display.height} 的显示能力，画面细节可能较少。`);
   } else if (sourcePixels > displayPixels * 1.1) {
-    resolutionWarning.textContent = `分享设备画面为 ${remoteResolution.width}×${remoteResolution.height}，高于本设备约 ${display.width}×${display.height} 的显示分辨率，画面会缩放显示。`;
-  } else {
+    warnings.push(`分享设备画面为 ${remoteResolution.width}×${remoteResolution.height}，高于本设备约 ${display.width}×${display.height} 的显示分辨率，画面会缩放显示。`);
+  }
+  if (Number.isFinite(remoteResolution.frameRate) && Number.isFinite(activeSession.receivedFps)
+    && remoteResolution.frameRate - activeSession.receivedFps > Math.max(5, remoteResolution.frameRate * 0.12)) {
+    warnings.push(`分享端约 ${Math.round(remoteResolution.frameRate)} FPS，本设备当前接收约 ${Math.round(activeSession.receivedFps)} FPS；帧率差异可能受设备性能或网络影响。`);
+  }
+  if (warnings.length === 0) {
     resolutionWarning.hidden = true;
     return;
   }
+  resolutionWarning.textContent = warnings.join(" ");
   resolutionWarning.hidden = false;
+}
+
+function formatDuration(milliseconds) {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+  const hours = String(Math.floor(seconds / 3600)).padStart(2, "0");
+  const minutes = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
+  const remainder = String(seconds % 60).padStart(2, "0");
+  return `${hours}:${minutes}:${remainder}`;
+}
+
+function renderSessionHud(session) {
+  if (!session || activeSession !== session) return;
+  sessionDuration.textContent = `已投屏 ${formatDuration(Date.now() - session.startedAt)}`;
+  sessionLatency.textContent = Number.isFinite(session.latencyMs)
+    ? `延迟 ${Math.round(session.latencyMs)} ms`
+    : "延迟 --";
+  const fps = session.role === "host" ? session.sourceFrameRate : session.receivedFps;
+  sessionFps.textContent = Number.isFinite(fps)
+    ? `${session.role === "host" ? "采集" : "接收"} ${Math.round(fps)} FPS`
+    : "FPS --";
+}
+
+async function updateSessionHud(session) {
+  if (!session || activeSession !== session || session.stopped) return;
+  renderSessionHud(session);
+  if (session.peer && !session.statsPending) {
+    session.statsPending = true;
+    try {
+      const reports = await session.peer.getStats();
+      if (activeSession !== session) return;
+      const stats = [...reports.values()];
+      const selectedPair = stats.find((report) => report.type === "candidate-pair"
+        && report.state === "succeeded" && report.selected === true);
+      const nominatedPair = stats.find((report) => report.type === "candidate-pair"
+        && report.state === "succeeded" && report.nominated === true);
+      const anyPair = stats.find((report) => report.type === "candidate-pair"
+        && report.state === "succeeded" && Number.isFinite(report.currentRoundTripTime));
+      const remoteInbound = stats.find((report) => report.type === "remote-inbound-rtp"
+        && (report.kind === "video" || report.mediaType === "video"));
+      const roundTripSeconds = selectedPair?.currentRoundTripTime
+        ?? nominatedPair?.currentRoundTripTime
+        ?? anyPair?.currentRoundTripTime
+        ?? remoteInbound?.roundTripTime;
+      session.latencyMs = Number.isFinite(roundTripSeconds) ? roundTripSeconds * 1000 : null;
+      if (session.role === "viewer") {
+        const inboundVideo = stats.find((report) => report.type === "inbound-rtp"
+          && (report.kind === "video" || report.mediaType === "video"));
+        if (Number.isFinite(inboundVideo?.framesPerSecond)) {
+          session.receivedFps = inboundVideo.framesPerSecond;
+        } else if (Number.isFinite(inboundVideo?.framesReceived)) {
+          const now = performance.now();
+          if (Number.isFinite(session.previousFramesReceived) && session.previousStatsAt) {
+            session.receivedFps = Math.max(0,
+              (inboundVideo.framesReceived - session.previousFramesReceived) * 1000 / (now - session.previousStatsAt));
+          }
+          session.previousFramesReceived = inboundVideo.framesReceived;
+          session.previousStatsAt = now;
+        }
+        updateResolutionWarning();
+      }
+    } catch (error) {
+      if (activeSession === session && !session.stopped) {
+        console.warn("Could not read live casting connection statistics.", error);
+      }
+    } finally {
+      session.statsPending = false;
+    }
+  }
+  renderSessionHud(session);
+}
+
+function startSessionHud(session) {
+  if (!session) return;
+  clearInterval(session.hudTimer);
+  void updateSessionHud(session);
+  session.hudTimer = setInterval(() => void updateSessionHud(session), 1000);
 }
 
 function showWebUpdate(message) {
@@ -308,7 +426,12 @@ async function requestHighQualityVideo(peer) {
   const parameters = sender.getParameters();
   const encoding = parameters.encodings?.[0];
   if (!encoding) return;
-  encoding.maxFramerate = 60;
+  const sourceFrameRate = sender.track.getSettings().frameRate;
+  if (Number.isFinite(sourceFrameRate) && sourceFrameRate > 0) {
+    encoding.maxFramerate = Math.ceil(sourceFrameRate);
+  } else {
+    delete encoding.maxFramerate;
+  }
   encoding.scaleResolutionDownBy = 1;
   try {
     await sender.setParameters(parameters);
@@ -342,7 +465,11 @@ async function negotiateHost() {
     await sendSignal("offer", peer.localDescription);
     const trackSettings = activeSession.stream.getVideoTracks()[0]?.getSettings();
     if (trackSettings?.width && trackSettings?.height) {
-      await sendSignal("resolution", { width: trackSettings.width, height: trackSettings.height });
+      const resolution = { width: trackSettings.width, height: trackSettings.height };
+      if (Number.isFinite(trackSettings.frameRate) && trackSettings.frameRate > 0) {
+        resolution.frameRate = trackSettings.frameRate;
+      }
+      await sendSignal("resolution", resolution);
     }
     setStatus("正在连接接收设备…");
     videoMessage.textContent = "正在建立安全连接…";
@@ -358,16 +485,10 @@ async function handleSignal(message) {
     return;
   }
   if (message.type === "peer-left") {
-    if (activeSession.role === "host") {
-      closePeerConnection();
-      sessionTitle.textContent = "屏幕已准备就绪";
-      videoMessage.textContent = "接收设备已离开，等待新的设备加入…";
-      videoPlaceholder.hidden = false;
-      liveBadge.hidden = true;
-      setStatus("等待连接");
-    } else {
-      await stopSession("分享端已结束投屏");
-    }
+    const notice = activeSession.role === "host"
+      ? "接收设备已停止投屏"
+      : "分享设备已停止投屏";
+    await stopSession(notice);
     return;
   }
 
@@ -440,37 +561,53 @@ async function startHost() {
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
       video: {
-        frameRate: { ideal: 60, max: 60 },
+        frameRate: { ideal: 120 },
       },
       audio: false,
     });
     const room = hostCode.textContent;
     await postJson("/api/join", { room, role: "host" });
+    const videoTrack = stream.getVideoTracks()[0];
+    const initialSettings = videoTrack.getSettings();
     activeSession = {
       room,
       role: "host",
       stream,
+      sourceFrameRate: Number.isFinite(initialSettings.frameRate) && initialSettings.frameRate > 0
+        ? initialSettings.frameRate
+        : null,
       peer: null,
       pendingCandidates: [],
       remoteDescriptionSet: false,
       pollAbort: new AbortController(),
+      startedAt: Date.now(),
+      latencyMs: null,
+      receivedFps: null,
+      statsPending: false,
       stopped: false,
     };
     showSession("host", room);
     screenVideo.srcObject = stream;
     videoPlaceholder.hidden = true;
     liveBadge.hidden = false;
-    const videoTrack = stream.getVideoTracks()[0];
     const settings = videoTrack.getSettings();
     captureQuality.textContent = settings.width && settings.height
       ? `${settings.width}×${settings.height}${settings.frameRate ? ` · ${Math.round(settings.frameRate)} FPS` : ""}`
       : "自动匹配当前屏幕分辨率";
     videoTrack.addEventListener("resize", () => {
+      if (activeSession?.role !== "host") return;
       const currentSettings = videoTrack.getSettings();
       if (currentSettings.width && currentSettings.height) {
+        activeSession.sourceFrameRate = Number.isFinite(currentSettings.frameRate) && currentSettings.frameRate > 0
+          ? currentSettings.frameRate
+          : null;
         captureQuality.textContent = `${currentSettings.width}×${currentSettings.height}${currentSettings.frameRate ? ` · ${Math.round(currentSettings.frameRate)} FPS` : ""}`;
         if (activeSession?.peer?.connectionState === "connected") {
-          sendSignal("resolution", { width: currentSettings.width, height: currentSettings.height })
+          const resolution = { width: currentSettings.width, height: currentSettings.height };
+          if (Number.isFinite(currentSettings.frameRate) && currentSettings.frameRate > 0) {
+            resolution.frameRate = currentSettings.frameRate;
+          }
+          sendSignal("resolution", resolution)
             .catch(showConnectionError);
         }
       }
@@ -498,6 +635,10 @@ async function joinRoom(room) {
     pendingCandidates: [],
     remoteDescriptionSet: false,
     pollAbort: new AbortController(),
+    startedAt: Date.now(),
+    latencyMs: null,
+    receivedFps: null,
+    statsPending: false,
     stopped: false,
   };
   showSession("viewer", room);
@@ -509,6 +650,7 @@ async function stopSession(message = "投屏已结束") {
   const session = activeSession;
   if (!session) return;
   session.stopped = true;
+  clearInterval(session.hudTimer);
   session.pollAbort.abort();
   closePeerConnection();
   if (session.stream) session.stream.getTracks().forEach((track) => track.stop());
@@ -527,12 +669,34 @@ async function stopSession(message = "投屏已结束") {
   sessionPanel.hidden = true;
   history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
   setBusy(false);
+  joinCodeInput.value = "";
   startShareButton.disabled = false;
   const notice = leaveFailed ? "本机已停止；服务器暂时无法同步结束房间。" : message === "投屏已结束" ? "" : message;
   if (session.role === "host") showHostError(notice);
   else showError(notice);
+  updateRoomCode();
   if (webUpdateAvailable) void checkWebPageVersion();
 }
+
+pictureInPictureButton.addEventListener("click", async () => {
+  try {
+    if (document.pictureInPictureElement === screenVideo) {
+      await document.exitPictureInPicture();
+    } else {
+      await screenVideo.requestPictureInPicture();
+    }
+  } catch (error) {
+    const message = `无法开启画面小窗：${error.message}`;
+    if (activeSession?.role === "host") showHostError(message);
+    else showError(message);
+  }
+});
+screenVideo.addEventListener("enterpictureinpicture", () => {
+  pictureInPictureButton.textContent = "退出小窗";
+});
+screenVideo.addEventListener("leavepictureinpicture", () => {
+  pictureInPictureButton.textContent = "画面小窗";
+});
 
 refreshCodeButton.addEventListener("click", updateRoomCode);
 startShareButton.addEventListener("click", async () => {
@@ -565,9 +729,14 @@ joinForm.addEventListener("submit", async (event) => {
     joinButton.disabled = Boolean(activeSession);
   }
 });
-stopSessionButton.addEventListener("click", () => stopSession());
+stopSessionButton.addEventListener("click", () => {
+  if (window.confirm("确定要停止本次投屏吗？")) void stopSession();
+});
 
 updateRoomCode();
+setInterval(() => {
+  if (!activeSession) updateRoomCode();
+}, 15_000);
 void checkWebPageVersion();
 setInterval(checkWebPageVersion, 5 * 60 * 1000);
 
