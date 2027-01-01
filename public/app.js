@@ -5,6 +5,7 @@ const joinForm = document.querySelector("#join-form");
 const joinCodeInput = document.querySelector("#join-code");
 const joinButton = document.querySelector("#join-button");
 const joinError = document.querySelector("#join-error");
+const hostError = document.querySelector("#host-error");
 const sessionPanel = document.querySelector("#session-panel");
 const sessionTitle = document.querySelector("#session-title");
 const sessionKicker = document.querySelector("#session-kicker");
@@ -41,6 +42,10 @@ function updateRoomCode() {
 
 function showError(message) {
   joinError.textContent = message;
+}
+
+function showHostError(message) {
+  hostError.textContent = message;
 }
 
 function setBusy(isBusy) {
@@ -101,6 +106,7 @@ async function sendSignal(type, payload) {
 
 function closePeerConnection() {
   if (!activeSession?.peer) return;
+  clearTimeout(activeSession.connectionTimeout);
   activeSession.peer.onicecandidate = null;
   activeSession.peer.ontrack = null;
   activeSession.peer.onconnectionstatechange = null;
@@ -113,10 +119,24 @@ function closePeerConnection() {
 function createPeerConnection() {
   if (!activeSession || activeSession.peer) return activeSession?.peer;
   const peer = new RTCPeerConnection({
-    iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+    iceServers: [
+      { urls: "stun:stun.cloudflare.com:3478" },
+      { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+    ],
   });
   activeSession.peer = peer;
   activeSession.remoteDescriptionSet = false;
+  activeSession.connectionTimeout = setTimeout(() => {
+    if (!activeSession || activeSession.peer !== peer || peer.connectionState === "connected") return;
+    const message = "连接超时。请确认两台设备都已联网；受限网络可尝试连接同一 Wi‑Fi。";
+    setStatus(message);
+    if (activeSession.role === "viewer") {
+      videoMessage.textContent = message;
+      videoPlaceholder.hidden = false;
+    } else {
+      showHostError(message);
+    }
+  }, 20_000);
 
   peer.onicecandidate = ({ candidate }) => {
     if (candidate) sendSignal("candidate", candidate.toJSON()).catch(showConnectionError);
@@ -124,14 +144,22 @@ function createPeerConnection() {
   peer.onconnectionstatechange = () => {
     if (!activeSession || activeSession.peer !== peer) return;
     if (peer.connectionState === "connected") {
+      clearTimeout(activeSession.connectionTimeout);
+      showHostError("");
       setStatus("已建立点对点连接");
       sessionTitle.textContent = activeSession.role === "host" ? "正在分享屏幕" : "正在观看屏幕";
     } else if (peer.connectionState === "connecting") {
       setStatus("正在建立连接…");
     } else if (peer.connectionState === "failed") {
-      setStatus("连接失败，请检查网络后重试");
-      videoMessage.textContent = "连接失败，请确认两台设备都能访问网络";
-      videoPlaceholder.hidden = false;
+      clearTimeout(activeSession.connectionTimeout);
+      const message = "设备间连接失败。请确认分享端正在投屏，并尝试让两台设备连接同一 Wi‑Fi。";
+      setStatus(message);
+      if (activeSession.role === "viewer") {
+        videoMessage.textContent = message;
+        videoPlaceholder.hidden = false;
+      } else {
+        showHostError(message);
+      }
     }
   };
   peer.ontrack = ({ streams }) => {
@@ -257,16 +285,20 @@ async function pollSignals() {
 function showConnectionError(error) {
   if (!activeSession) return;
   setStatus(error.message || "连接发生错误");
-  if (activeSession.role === "viewer") videoMessage.textContent = error.message || "连接发生错误";
-  videoPlaceholder.hidden = false;
+  if (activeSession.role === "viewer") {
+    videoMessage.textContent = error.message || "连接发生错误";
+    videoPlaceholder.hidden = false;
+  } else {
+    showHostError(error.message || "连接发生错误");
+  }
 }
 
 async function startHost() {
   if (!navigator.mediaDevices?.getDisplayMedia) {
     if (!window.isSecureContext) {
-      throw new Error("屏幕分享需要安全连接，请通过 HTTPS 或 localhost 打开");
+      throw new Error("浏览器安全限制阻止了屏幕分享，请使用 HTTPS 打开网页");
     }
-    throw new Error("当前浏览器不支持屏幕分享，请使用最新版 Chrome、Edge 或 Safari");
+    throw new Error("此浏览器不支持网页屏幕分享。请改用最新版桌面版 Chrome 或 Edge；手机和平板适合扫码接收。");
   }
 
   startShareButton.disabled = true;
@@ -354,16 +386,18 @@ async function stopSession(message = "投屏已结束") {
   history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
   setBusy(false);
   startShareButton.disabled = false;
-  showError(leaveFailed ? "本机已停止；服务器暂时无法同步结束房间。" : message === "投屏已结束" ? "" : message);
+  const notice = leaveFailed ? "本机已停止；服务器暂时无法同步结束房间。" : message === "投屏已结束" ? "" : message;
+  if (session.role === "host") showHostError(notice);
+  else showError(notice);
 }
 
 refreshCodeButton.addEventListener("click", updateRoomCode);
 startShareButton.addEventListener("click", async () => {
   try {
-    showError("");
+    showHostError("");
     await startHost();
   } catch (error) {
-    showError(error.message);
+    showHostError(error.message);
   }
 });
 joinCodeInput.addEventListener("input", () => {
