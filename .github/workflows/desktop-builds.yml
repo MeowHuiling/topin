@@ -166,6 +166,8 @@ jobs:
               -keyalg RSA -keysize 3072 -validity 10000 \
               -dname "CN=Topin, OU=Release, O=Topin, C=US"
           fi
+          echo "::add-mask::$store_password"
+          echo "::add-mask::$key_password"
           echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=$store_password" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=$key_password" >> "$GITHUB_ENV"
