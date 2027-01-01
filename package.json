@@ -13,7 +13,8 @@
     "dist:win": "npm run fetch:tunnel && electron-builder --win nsis --x64 --publish never",
     "dist:mac:x64": "npm run fetch:tunnel && electron-builder --mac dmg --x64 --publish never",
     "dist:mac:arm64": "npm run fetch:tunnel && electron-builder --mac dmg --arm64 --publish never",
-    "dist:linux": "npm run fetch:tunnel && electron-builder --linux AppImage deb --x64 --publish never"
+    "dist:linux": "npm run fetch:tunnel && electron-builder --linux AppImage deb --x64 --publish never",
+    "dist:linux:arm64": "npm run fetch:tunnel && electron-builder --linux AppImage deb --arm64 --publish never"
   },
   "build": {
     "appId": "com.meowhuiling.topin",

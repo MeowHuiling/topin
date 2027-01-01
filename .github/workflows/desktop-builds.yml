@@ -34,7 +34,7 @@ jobs:
 
   macos:
     name: macOS x64 and arm64
-    runs-on: macos-14
+    runs-on: macos-15-intel
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -70,8 +70,22 @@ jobs:
           retention-days: 14
 
   linux:
-    name: Linux x64
-    runs-on: ubuntu-latest
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-latest
+            command: dist:linux
+            artifact: topin-linux-x64
+            tunnelArch: x64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            command: dist:linux:arm64
+            artifact: topin-linux-arm64
+            tunnelArch: arm64
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -83,11 +97,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build installers
-        run: npm run dist:linux
+        env:
+          TOPIN_TUNNEL_ARCH: ${{ matrix.tunnelArch }}
+        run: npm run ${{ matrix.command }}
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:
-          name: topin-linux-x64
+          name: ${{ matrix.artifact }}
           path: |
             dist/*.AppImage
             dist/*.deb
