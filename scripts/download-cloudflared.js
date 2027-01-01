@@ -82,11 +82,17 @@ async function main() {
       if (process.platform !== "win32") fs.chmodSync(executablePath, 0o755);
     }
 
-    const check = spawnSync(executablePath, ["--version"], { encoding: "utf8" });
-    if (check.error || check.status !== 0) {
-      throw check.error || new Error("Downloaded Cloudflare Tunnel binary did not pass its version check.");
+    const inspectArchitecture = process.platform === "darwin" && arch !== process.arch;
+    const check = inspectArchitecture
+      ? spawnSync("lipo", ["-archs", executablePath], { encoding: "utf8" })
+      : spawnSync(executablePath, ["--version"], { encoding: "utf8" });
+    const checkFailed = check.error
+      || check.status !== 0
+      || (inspectArchitecture && !check.stdout.trim().split(/\s+/).includes(arch));
+    if (checkFailed) {
+      throw check.error || new Error("Downloaded Cloudflare Tunnel binary did not pass validation.");
     }
-    console.log(check.stdout.trim());
+    console.log(inspectArchitecture ? `Verified Cloudflare Tunnel architecture: ${arch}` : check.stdout.trim());
   } finally {
     fs.rmSync(tempFile, { force: true });
   }
