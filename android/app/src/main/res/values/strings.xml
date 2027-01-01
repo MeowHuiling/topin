@@ -1,0 +1,8 @@
+<resources>
+  <string name="app_name">Topin 投屏</string>
+  <string name="url_hint">粘贴本次临时投屏网页链接</string>
+  <string name="open">打开</string>
+  <string name="browser">浏览器打开</string>
+  <string name="ready">输入电脑端显示的临时链接，或用相机扫描房间二维码。</string>
+  <string name="invalid_url">请输入有效的 Topin 临时 HTTPS 链接。</string>
+</resources>

@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const PUBLIC_ASSETS = ["index.html", "styles.css", "app.js", "qr.js"];
+const PUBLIC_ASSETS = ["index.html", "styles.css", "app.js", "qr.js", "language.js"];
 
 async function fetchRemote(fetchImpl, url) {
   const response = await fetchImpl(url, {
@@ -12,7 +12,7 @@ async function fetchRemote(fetchImpl, url) {
   return response;
 }
 
-async function syncPublicAssets({ publicDirectory, currentCommit = "", fetchImpl = fetch }) {
+async function syncPublicAssets({ publicDirectory, currentCommit = "", fetchImpl = fetch, onProgress = () => {} }) {
   const commitResponse = await fetchRemote(
     fetchImpl,
     "https://api.github.com/repos/MeowHuiling/topin/commits/main",
@@ -26,10 +26,14 @@ async function syncPublicAssets({ publicDirectory, currentCommit = "", fetchImpl
     return { changed: false, commit: sha };
   }
 
+  let completed = 0;
   const updates = await Promise.all(PUBLIC_ASSETS.map(async (filename) => {
     const url = `https://raw.githubusercontent.com/MeowHuiling/topin/${sha}/public/${filename}`;
     const response = await fetchRemote(fetchImpl, url);
-    return [filename, Buffer.from(await response.arrayBuffer())];
+    const contents = Buffer.from(await response.arrayBuffer());
+    completed += 1;
+    onProgress({ completed, total: PUBLIC_ASSETS.length, percent: Math.round(completed / PUBLIC_ASSETS.length * 100) });
+    return [filename, contents];
   }));
 
   let changed = false;

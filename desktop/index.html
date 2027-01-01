@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <title>Topin 投屏</title>
+    <title data-i18n="app.title">Topin 投屏</title>
     <link rel="stylesheet" href="style.css" />
     <script src="renderer.js" defer></script>
   </head>
@@ -13,9 +13,17 @@
       <header class="brand">
         <span class="brand-icon" aria-hidden="true">T</span>
         <span>topin</span>
-        <span class="brand-tag">桌面版</span>
+        <span class="brand-tag" data-i18n="desktop.tag">桌面版</span>
         <span id="app-version" class="version-tag">v1.1.0</span>
         <div class="window-controls">
+          <details id="language-picker" class="language-picker">
+            <summary id="language-label">语言</summary>
+            <div class="language-panel">
+              <input id="language-search" type="search" placeholder="搜索语言" autocomplete="off" />
+              <div id="language-options" role="listbox" aria-label="语言"></div>
+              <p id="language-fallback" hidden></p>
+            </div>
+          </details>
           <label class="glass-setting" for="glass-opacity">玻璃
             <input id="glass-opacity" type="range" min="35" max="95" step="5" value="78" />
             <output id="glass-opacity-value">78%</output>
@@ -25,9 +33,9 @@
       </header>
 
       <section class="hero">
-        <span class="eyebrow">屏幕分享 · 简单开始</span>
-        <h1>把屏幕，分享给<br /><span>另一台设备。</span></h1>
-        <p>临时网页与桌面软件共用同一投屏房间。电脑分享屏幕，手机或平板打开链接即可接收。</p>
+        <span class="eyebrow" data-i18n="desktop.eyebrow">屏幕分享 · 简单开始</span>
+        <h1><span class="title-line" data-i18n="desktop.title1">把屏幕，分享给</span><br /><span data-i18n="desktop.title2">另一台设备。</span></h1>
+        <p data-i18n="desktop.description">临时网页与桌面软件共用同一投屏房间。电脑分享屏幕，手机或平板打开链接即可接收。</p>
       </section>
 
       <section class="status-card">
@@ -35,35 +43,39 @@
           <span id="status-dot" class="status-dot"></span>
           <strong id="status-title">正在启动…</strong>
         </div>
-        <p id="status-message" role="status" aria-live="polite">正在启动本地服务…</p>
+        <p id="status-message" role="status" aria-live="polite" data-i18n="desktop.statusStarting">正在启动本地服务…</p>
         <div id="public-link-section" class="public-link-section" hidden>
-          <span class="field-label">本次临时投屏网页</span>
+        <span class="field-label" data-i18n="desktop.linkLabel">本次临时投屏网页</span>
           <a id="public-link" href="#" target="_blank" rel="noreferrer"></a>
-          <button id="copy-link" class="secondary-button" type="button">复制临时链接</button>
+        <button id="copy-link" class="secondary-button" type="button" data-i18n="desktop.copy">复制临时链接</button>
         </div>
         <div class="actions">
-          <button id="open-page" class="primary-button" type="button" disabled>打开投屏页面</button>
-          <button id="new-link" class="secondary-button" type="button" disabled>换一个临时链接</button>
+        <button id="open-page" class="primary-button" type="button" disabled data-i18n="desktop.open">打开投屏页面</button>
+        <button id="new-link" class="secondary-button" type="button" disabled data-i18n="desktop.newLink">换一个临时链接</button>
         </div>
       </section>
 
       <section class="update-card" aria-live="polite">
         <div class="update-icon" aria-hidden="true">↻</div>
         <div class="update-copy">
-          <strong>软件更新</strong>
+          <strong data-i18n="desktop.update">软件更新</strong>
           <p id="app-update-message">正在检查更新…</p>
+          <progress id="app-update-progress" max="100" value="0" hidden></progress>
+          <progress id="web-update-progress" max="100" value="0" hidden></progress>
+          <small id="web-update-message" data-i18n="desktop.webSyncDone">网页会在后台自动同步最新版本。</small>
         </div>
         <button id="app-update-button" class="secondary-button" type="button" hidden>下载更新包</button>
       </section>
 
       <section class="steps">
-        <h2>怎么使用</h2>
-        <div><span>01</span>点击“打开投屏页面”，在桌面浏览器选择屏幕并开始分享</div>
-        <div><span>02</span>把临时网页链接或房间二维码发给手机 / 平板</div>
-        <div><span>03</span>保持 Topin 运行；网页有更新时自动切换，软件更新可自行选择</div>
+        <h2 data-i18n="desktop.stepsTitle">怎么使用</h2>
+        <div><span>01</span><span data-i18n="desktop.step1">点击“打开投屏页面”，在桌面浏览器选择屏幕并开始分享</span></div>
+        <div><span>02</span><span data-i18n="desktop.step2">把临时网页链接或房间二维码发给手机 / 平板</span></div>
+        <div><span>03</span><span data-i18n="desktop.step3">保持 Topin 运行；网页有更新时自动切换，软件更新可自行选择</span></div>
       </section>
 
-      <footer>不更新也能继续使用。网页更新不会中断当前投屏；退出软件后临时链接失效。</footer>
+      <footer data-i18n="desktop.footer">不更新也能继续使用。网页更新不会中断当前投屏；退出软件后临时链接失效。</footer>
     </main>
+    <script src="../public/language.js" defer></script>
   </body>
 </html>

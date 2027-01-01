@@ -9,12 +9,17 @@ const newLinkButton = document.querySelector("#new-link");
 const appVersion = document.querySelector("#app-version");
 const appUpdateMessage = document.querySelector("#app-update-message");
 const appUpdateButton = document.querySelector("#app-update-button");
+const appUpdateProgress = document.querySelector("#app-update-progress");
+const webUpdateProgress = document.querySelector("#web-update-progress");
+const webUpdateMessage = document.querySelector("#web-update-message");
 const glassOpacityInput = document.querySelector("#glass-opacity");
 const glassOpacityValue = document.querySelector("#glass-opacity-value");
 const minimizeWindowButton = document.querySelector("#minimize-window");
+const translate = (key) => window.topinLanguage.translate(key);
 
 let glassOpacityPersistenceAvailable = true;
 let storedGlassOpacity = Number.NaN;
+let currentState = null;
 try {
   storedGlassOpacity = Number(window.localStorage.getItem("topin-glass-opacity"));
 } catch (error) {
@@ -42,10 +47,13 @@ minimizeWindowButton.addEventListener("click", () => window.topinApp.minimizeWin
 applyGlassOpacity(glassOpacityInput.value);
 
 function renderState(state) {
+  currentState = state;
   const ready = state.status === "ready";
   statusDot.classList.toggle("ready", ready);
   statusDot.classList.toggle("error", state.status === "error");
-  statusTitle.textContent = ready ? "临时网页已就绪" : state.status === "error" ? "启动遇到问题" : "正在准备投屏";
+  statusTitle.textContent = ready
+    ? translate("desktop.ready")
+    : state.status === "error" ? translate("desktop.error") : translate("desktop.preparing");
   statusMessage.textContent = state.message;
   publicLinkSection.hidden = !state.publicUrl;
   publicLink.href = state.publicUrl || "#";
@@ -54,17 +62,33 @@ function renderState(state) {
   copyLinkButton.disabled = !state.publicUrl;
   newLinkButton.disabled = !state.localUrl;
   appVersion.textContent = `v${state.appVersion}`;
-  appUpdateMessage.textContent = state.appUpdateMessage;
+  appUpdateMessage.textContent = state.appUpdateMessageKey
+    ? translate(state.appUpdateMessageKey, state.appUpdateMessageValues || {})
+    : state.appUpdateMessage;
   appUpdateButton.hidden = !state.appUpdateAvailable;
-  appUpdateButton.textContent = state.appUpdateHasInstaller ? "下载更新包" : "查看更新";
+  appUpdateButton.textContent = translate(state.appUpdateDownloaded
+    ? "desktop.openDownload"
+    : state.appUpdateHasInstaller ? "desktop.download" : "desktop.viewRelease");
+  appUpdateProgress.hidden = !Number.isFinite(state.appUpdateProgress);
+  if (!appUpdateProgress.hidden) appUpdateProgress.value = state.appUpdateProgress;
+  webUpdateProgress.hidden = !Number.isFinite(state.webUpdateProgress);
+  if (!webUpdateProgress.hidden) webUpdateProgress.value = state.webUpdateProgress;
+  webUpdateMessage.textContent = translate(
+    state.webUpdateMessageKey || "desktop.webSyncDone",
+    state.webUpdateMessageValues || {},
+  );
 }
+
+document.addEventListener("topin-language-change", () => {
+  if (currentState) renderState(currentState);
+});
 
 openPageButton.addEventListener("click", () => window.topinApp.openPage());
 copyLinkButton.addEventListener("click", async () => {
   try {
     await window.topinApp.copyLink();
-    copyLinkButton.textContent = "已复制";
-    setTimeout(() => { copyLinkButton.textContent = "复制临时链接"; }, 1600);
+    copyLinkButton.textContent = translate("desktop.copyDone");
+    setTimeout(() => { copyLinkButton.textContent = translate("desktop.copy"); }, 1600);
   } catch (error) {
     statusMessage.textContent = error.message;
   }

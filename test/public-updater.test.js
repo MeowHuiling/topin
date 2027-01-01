@@ -29,7 +29,7 @@ test("syncPublicAssets installs a complete new page version and preserves it whe
   };
   const result = await syncPublicAssets({ publicDirectory, fetchImpl });
   assert.deepEqual(result, { changed: true, commit });
-  for (const filename of ["index.html", "styles.css", "app.js", "qr.js"]) {
+  for (const filename of ["index.html", "styles.css", "app.js", "qr.js", "language.js"]) {
     assert.equal(fs.readFileSync(path.join(publicDirectory, filename), "utf8"), `${commit}:${filename}`);
   }
 
@@ -48,7 +48,7 @@ test("syncPublicAssets skips downloads when the cached commit is current", async
   const publicDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "topin-public-current-"));
   t.after(() => fs.rmSync(publicDirectory, { recursive: true, force: true }));
   const commit = "c".repeat(40);
-  for (const filename of ["index.html", "styles.css", "app.js", "qr.js"]) {
+  for (const filename of ["index.html", "styles.css", "app.js", "qr.js", "language.js"]) {
     fs.writeFileSync(path.join(publicDirectory, filename), "cached");
   }
 

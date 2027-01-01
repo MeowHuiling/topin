@@ -1,6 +1,9 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const test = require("node:test");
-const { checkForAppUpdate, compareVersions } = require("../desktop/app-updater");
+const { checkForAppUpdate, compareVersions, downloadInstaller } = require("../desktop/app-updater");
 
 function release(version, assets = []) {
   return new Response(JSON.stringify({
@@ -58,4 +61,27 @@ test("checkForAppUpdate rejects release assets outside the trusted repository", 
       }],
     })),
   }), /unsafe release URL/);
+});
+
+test("downloadInstaller reports progress and saves only trusted release assets", async (t) => {
+  const downloadsDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "topin-installer-"));
+  t.after(() => fs.rmSync(downloadsDirectory, { recursive: true, force: true }));
+  const progress = [];
+  const installerPath = await downloadInstaller({
+    installerUrl: "https://github.com/MeowHuiling/topin/releases/download/v1.1.12/Topin-1.1.12.dmg",
+    installerName: "Topin-1.1.12.dmg",
+    downloadsDirectory,
+    fetchImpl: async () => new Response(Buffer.from("installer"), {
+      headers: { "content-length": "9" },
+    }),
+    onProgress: (value) => progress.push(value.percent),
+  });
+
+  assert.equal(fs.readFileSync(installerPath, "utf8"), "installer");
+  assert.deepEqual(progress, [100]);
+  await assert.rejects(downloadInstaller({
+    installerUrl: "https://example.invalid/Topin-1.1.12.dmg",
+    installerName: "Topin-1.1.12.dmg",
+    downloadsDirectory,
+  }), /unsafe installer download/);
 });

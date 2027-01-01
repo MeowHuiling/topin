@@ -1,0 +1,22 @@
+name: Topin
+options:
+  bundleIdPrefix: com.meowhuiling
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  Topin:
+    type: application
+    platform: iOS
+    sources:
+      - path: Topin
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.meowhuiling.topin.ios
+        INFOPLIST_FILE: Topin/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Manual

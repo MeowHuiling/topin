@@ -47,12 +47,15 @@ test("the web signaling server relays a session between either client", async (t
   const versionDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "topin-server-version-"));
   const version = "a".repeat(40);
   const versionFile = path.join(versionDirectory, "public-version");
+  const updateStatusFile = path.join(versionDirectory, "update-status.json");
   fs.writeFileSync(versionFile, version);
+  fs.writeFileSync(updateStatusFile, JSON.stringify({ percent: 40 }));
   const child = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], {
     env: {
       ...process.env,
       PORT: String(port),
       TOPIN_PUBLIC_VERSION_FILE: versionFile,
+      TOPIN_PUBLIC_UPDATE_STATUS_FILE: updateStatusFile,
       TOPIN_APP_VERSION: "1.1.0",
     },
     stdio: "ignore",
@@ -64,7 +67,11 @@ test("the web signaling server relays a session between either client", async (t
   await waitForServer(origin, child);
 
   const versionResponse = await fetch(`${origin}/api/version`);
-  assert.deepEqual(await versionResponse.json(), { webVersion: version, appVersion: "1.1.0" });
+  assert.deepEqual(await versionResponse.json(), {
+    webVersion: version,
+    appVersion: "1.1.0",
+    updateProgress: 40,
+  });
   const pageResponse = await fetch(origin);
   assert.match(await pageResponse.text(), new RegExp(`<meta name="topin-web-version" content="${version}"`));
 

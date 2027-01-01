@@ -1,3 +1,8 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const { Readable, Transform } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
+
 const RELEASE_API = "https://api.github.com/repos/MeowHuiling/topin/releases/latest";
 
 function parseVersion(value) {
@@ -61,10 +66,66 @@ async function checkForAppUpdate({
     currentVersion,
     latestVersion,
     releaseUrl,
+    installerName: asset?.name || "",
     installerUrl: asset
       ? validateGitHubUrl(asset.browser_download_url, `/MeowHuiling/topin/releases/download/${release.tag_name}/`)
       : "",
   };
 }
 
-module.exports = { checkForAppUpdate, compareVersions };
+async function downloadInstaller({
+  installerUrl,
+  installerName,
+  downloadsDirectory,
+  fetchImpl = fetch,
+  onProgress = () => {},
+}) {
+  const url = new URL(installerUrl);
+  if (
+    url.protocol !== "https:"
+    || url.hostname !== "github.com"
+    || !url.pathname.startsWith("/MeowHuiling/topin/releases/download/")
+    || !/^Topin[.A-Za-z0-9_-]*\.(?:exe|dmg|AppImage)$/.test(installerName)
+  ) {
+    throw new Error("GitHub returned an unsafe installer download");
+  }
+
+  const response = await fetchImpl(url, {
+    headers: { "User-Agent": "Topin-Desktop" },
+    signal: AbortSignal.timeout(15 * 60 * 1000),
+  });
+  if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
+  if (!response.body) throw new Error("GitHub returned an empty installer download");
+  const responseHost = new URL(response.url || url).hostname;
+  if (responseHost !== "github.com" && !responseHost.endsWith(".githubusercontent.com")) {
+    throw new Error("GitHub redirected the installer to an untrusted host");
+  }
+
+  fs.mkdirSync(downloadsDirectory, { recursive: true });
+  const destination = path.join(downloadsDirectory, `Topin-update-${Date.now()}-${installerName}`);
+  const temporary = `${destination}.part`;
+  const total = Number(response.headers.get("content-length")) || 0;
+  let received = 0;
+  const progress = new Transform({
+    transform(chunk, _encoding, callback) {
+      received += chunk.length;
+      onProgress({
+        received,
+        total,
+        percent: total > 0 ? Math.min(100, Math.round(received / total * 100)) : null,
+      });
+      callback(null, chunk);
+    },
+  });
+
+  try {
+    await pipeline(Readable.fromWeb(response.body), progress, fs.createWriteStream(temporary, { flags: "wx" }));
+    fs.renameSync(temporary, destination);
+    return destination;
+  } catch (error) {
+    fs.rmSync(temporary, { force: true });
+    throw error;
+  }
+}
+
+module.exports = { checkForAppUpdate, compareVersions, downloadInstaller };

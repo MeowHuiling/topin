@@ -27,9 +27,11 @@ const resolutionWarning = document.querySelector("#resolution-warning");
 const webUpdateBanner = document.querySelector("#web-update-banner");
 const webUpdateMessage = document.querySelector("#web-update-message");
 const webUpdateButton = document.querySelector("#web-update-button");
+const webUpdateProgress = document.querySelector("#web-update-progress");
 const pageVersionLabel = document.querySelector("#page-version");
 const glassOpacityInput = document.querySelector("#glass-opacity");
 const glassOpacityValue = document.querySelector("#glass-opacity-value");
+const translate = (key, values) => window.topinLanguage.translate(key, values);
 
 let activeSession = null;
 let remoteResolution = null;
@@ -37,6 +39,7 @@ let webUpdateAvailable = false;
 let servedWebVersion = "";
 let latestWebVersion = "";
 let checkingWebVersion = false;
+let webUpdateMessageKey = "";
 let glassOpacityPersistenceAvailable = true;
 let storedGlassOpacity = Number.NaN;
 try {
@@ -113,15 +116,15 @@ function setBusy(isBusy) {
 function showSession(role, roomCode) {
   const isHost = role === "host";
   sessionPanel.hidden = false;
-  sessionKicker.textContent = isHost ? "正在分享" : "已加入房间";
-  sessionTitle.textContent = isHost ? "屏幕已准备就绪" : "等待分享端画面";
-  videoMessage.textContent = isHost ? "等待接收设备加入…" : "已连接房间，正在等待画面…";
+  sessionKicker.textContent = translate(isHost ? "session.kickerHost" : "session.kickerViewer");
+  sessionTitle.textContent = translate(isHost ? "session.titleHost" : "session.titleViewer");
+  videoMessage.textContent = translate(isHost ? "video.waitingHost" : "video.waitingViewer");
   activeCode.textContent = roomCode;
   connectionState.textContent = isHost ? "等待连接" : "正在连接";
   videoPlaceholder.hidden = false;
   liveBadge.hidden = true;
   pictureInPictureButton.hidden = !document.pictureInPictureEnabled;
-  pictureInPictureButton.textContent = "画面小窗";
+  pictureInPictureButton.textContent = translate("session.pip");
   resolutionWarning.hidden = true;
   remoteResolution = null;
   screenVideo.srcObject = null;
@@ -189,14 +192,16 @@ function formatDuration(milliseconds) {
 
 function renderSessionHud(session) {
   if (!session || activeSession !== session) return;
-  sessionDuration.textContent = `已投屏 ${formatDuration(Date.now() - session.startedAt)}`;
+  sessionDuration.textContent = translate("session.elapsed", {
+    duration: formatDuration(Date.now() - session.startedAt),
+  });
   sessionLatency.textContent = Number.isFinite(session.latencyMs)
-    ? `延迟 ${Math.round(session.latencyMs)} ms`
-    : "延迟 --";
+    ? translate("session.latency", { value: Math.round(session.latencyMs) })
+    : translate("session.noLatency");
   const fps = session.role === "host" ? session.sourceFrameRate : session.receivedFps;
   sessionFps.textContent = Number.isFinite(fps)
-    ? `${session.role === "host" ? "采集" : "接收"} ${Math.round(fps)} FPS`
-    : "FPS --";
+    ? translate(session.role === "host" ? "session.captureFps" : "session.receiveFps", { value: Math.round(fps) })
+    : translate("session.noFps");
 }
 
 async function updateSessionHud(session) {
@@ -255,14 +260,51 @@ function startSessionHud(session) {
   session.hudTimer = setInterval(() => void updateSessionHud(session), 1000);
 }
 
-function showWebUpdate(message) {
+document.addEventListener("topin-language-change", () => {
+  if (webUpdateMessageKey) showWebUpdate(webUpdateMessageKey);
+  if (!activeSession) return;
+  const isHost = activeSession.role === "host";
+  sessionKicker.textContent = translate(isHost ? "session.kickerHost" : "session.kickerViewer");
+  sessionTitle.textContent = activeSession.peer?.connectionState === "connected"
+    ? translate(isHost ? "session.connectedHost" : "session.connectedViewer")
+    : translate(isHost ? "session.titleHost" : "session.titleViewer");
+  pictureInPictureButton.textContent = document.pictureInPictureElement === screenVideo
+    ? translate("session.pipExit")
+    : translate("session.pip");
+  renderSessionHud(activeSession);
+});
+
+function showWebUpdate(messageKey) {
   webUpdateAvailable = true;
+  webUpdateMessageKey = messageKey;
   webUpdateBanner.hidden = false;
-  webUpdateMessage.textContent = message;
+  webUpdateMessage.textContent = translate(messageKey);
   webUpdateButton.disabled = Boolean(activeSession) || !latestWebVersion || latestWebVersion !== servedWebVersion;
   webUpdateButton.textContent = activeSession
-    ? "投屏结束后更新"
-    : latestWebVersion === servedWebVersion ? "刷新网页" : "等待软件同步";
+    ? translate("web.afterCast")
+    : latestWebVersion === servedWebVersion ? translate("web.updateButton") : translate("web.wait");
+}
+
+function updateWebUpdateProgress(percent) {
+  const wasUpdating = !webUpdateProgress.hidden;
+  if (!Number.isFinite(percent)) {
+    webUpdateProgress.hidden = true;
+    if (wasUpdating) void checkWebPageVersion();
+    return;
+  }
+  webUpdateProgress.hidden = false;
+  webUpdateProgress.value = percent;
+  webUpdateMessage.textContent = translate("web.syncing", { percent: `${Math.round(percent)}%` });
+}
+
+async function refreshWebUpdateProgress() {
+  try {
+    const response = await fetch("/api/version", { cache: "no-store" });
+    if (!response.ok) return;
+    updateWebUpdateProgress((await response.json()).updateProgress);
+  } catch (error) {
+    console.warn("Could not read webpage update progress.", error);
+  }
 }
 
 function reloadToLatestWebPage(force = false) {
@@ -280,6 +322,7 @@ async function checkWebPageVersion() {
     const localResponse = await fetch("/api/version", { cache: "no-store" });
     if (!localResponse.ok) throw new Error("无法读取当前网页版本");
     const versionInfo = await localResponse.json();
+    updateWebUpdateProgress(versionInfo.updateProgress);
     const localVersion = versionInfo.webVersion;
     if (typeof localVersion !== "string" || !/^[a-f0-9]{40}$/.test(localVersion)) {
       webUpdateBanner.hidden = true;
@@ -302,9 +345,7 @@ async function checkWebPageVersion() {
     latestWebVersion = latest;
 
     if (localVersion !== latest || loadedWebVersion !== latest) {
-      showWebUpdate(localVersion !== latest
-        ? "检测到新网页，软件正在后台同步；当前投屏可继续使用。"
-        : "当前页面不是最新版本，正在切换到最新网页。");
+      showWebUpdate(localVersion !== latest ? "web.detected" : "web.outdated");
       if (localVersion === latest) reloadToLatestWebPage();
     } else {
       webUpdateAvailable = false;
@@ -319,7 +360,7 @@ async function checkWebPageVersion() {
 
 webUpdateButton.addEventListener("click", () => {
   if (activeSession) {
-    showWebUpdate("当前投屏不会中断；结束后将自动切换到最新版。");
+    showWebUpdate("web.active");
     return;
   }
   reloadToLatestWebPage(true);
@@ -391,7 +432,9 @@ function createPeerConnection() {
       clearTimeout(activeSession.connectionTimeout);
       showHostError("");
       setStatus("已建立点对点连接");
-      sessionTitle.textContent = activeSession.role === "host" ? "正在分享屏幕" : "正在观看屏幕";
+      sessionTitle.textContent = translate(activeSession.role === "host"
+        ? "session.connectedHost"
+        : "session.connectedViewer");
     } else if (peer.connectionState === "connecting") {
       setStatus("正在建立连接…");
     } else if (peer.connectionState === "failed") {
@@ -485,9 +528,9 @@ async function handleSignal(message) {
     return;
   }
   if (message.type === "peer-left") {
-    const notice = activeSession.role === "host"
-      ? "接收设备已停止投屏"
-      : "分享设备已停止投屏";
+    const notice = translate(activeSession.role === "host"
+      ? "session.viewerStopped"
+      : "session.hostStopped");
     await stopSession(notice);
     return;
   }
@@ -612,7 +655,7 @@ async function startHost() {
         }
       }
     });
-    videoTrack.addEventListener("ended", () => stopSession("屏幕分享已停止"), { once: true });
+    videoTrack.addEventListener("ended", () => stopSession(translate("session.screenStopped")), { once: true });
     setBusy(true);
     pollSignals();
   } catch (error) {
@@ -671,7 +714,9 @@ async function stopSession(message = "投屏已结束") {
   setBusy(false);
   joinCodeInput.value = "";
   startShareButton.disabled = false;
-  const notice = leaveFailed ? "本机已停止；服务器暂时无法同步结束房间。" : message === "投屏已结束" ? "" : message;
+  const notice = leaveFailed
+    ? translate("session.leaveFailed")
+    : message === "投屏已结束" ? "" : message;
   if (session.role === "host") showHostError(notice);
   else showError(notice);
   updateRoomCode();
@@ -692,10 +737,10 @@ pictureInPictureButton.addEventListener("click", async () => {
   }
 });
 screenVideo.addEventListener("enterpictureinpicture", () => {
-  pictureInPictureButton.textContent = "退出小窗";
+  pictureInPictureButton.textContent = translate("session.pipExit");
 });
 screenVideo.addEventListener("leavepictureinpicture", () => {
-  pictureInPictureButton.textContent = "画面小窗";
+  pictureInPictureButton.textContent = translate("session.pip");
 });
 
 refreshCodeButton.addEventListener("click", updateRoomCode);
@@ -730,13 +775,16 @@ joinForm.addEventListener("submit", async (event) => {
   }
 });
 stopSessionButton.addEventListener("click", () => {
-  if (window.confirm("确定要停止本次投屏吗？")) void stopSession();
+  if (window.confirm(translate("session.stopConfirm"))) void stopSession();
 });
 
 updateRoomCode();
 setInterval(() => {
   if (!activeSession) updateRoomCode();
 }, 15_000);
+setInterval(() => {
+  if (!webUpdateBanner.hidden) void refreshWebUpdateProgress();
+}, 1500);
 void checkWebPageVersion();
 setInterval(checkWebPageVersion, 5 * 60 * 1000);
 

@@ -55,6 +55,17 @@ function currentPublicVersion() {
   return /^[a-f0-9]{40}$/.test(version) ? version : "unknown";
 }
 
+function currentPublicUpdateProgress() {
+  const statusFile = process.env.TOPIN_PUBLIC_UPDATE_STATUS_FILE;
+  if (!statusFile || !fs.existsSync(statusFile)) return null;
+  try {
+    const { percent } = JSON.parse(fs.readFileSync(statusFile, "utf8"));
+    return Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : null;
+  } catch {
+    return null;
+  }
+}
+
 function cleanRoom(roomCode) {
   const room = rooms.get(roomCode);
   if (room && !room.host && !room.viewer && room.pollers.size === 0) {
@@ -116,6 +127,7 @@ const server = http.createServer(async (request, response) => {
     return sendJson(response, 200, {
       webVersion: currentPublicVersion(),
       appVersion: process.env.TOPIN_APP_VERSION || "web",
+      updateProgress: currentPublicUpdateProgress(),
     });
   }
 

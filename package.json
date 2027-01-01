@@ -21,6 +21,7 @@
     "productName": "Topin",
     "files": [
       "desktop/**/*",
+      "public/language.js",
       "package.json"
     ],
     "extraResources": [

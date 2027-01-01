@@ -6,10 +6,11 @@
     <meta name="theme-color" content="#f5f7fb" />
     <meta name="description" content="Topin 网页投屏支持 6 位数字连接码、扫码加入，并自动匹配分享设备的可用分辨率。" />
     <meta name="topin-web-version" content="__TOPIN_WEB_VERSION__" />
-    <title>Topin — 轻松投屏，即刻共享</title>
+    <title data-i18n="app.title">Topin — 轻松投屏，即刻共享</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/styles.css" />
     <script src="/qr.js" defer></script>
+    <script src="/language.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -21,11 +22,19 @@
         </a>
         <div class="topbar-right">
           <span class="online-dot"></span>
-          <span>简单 · 即时 · 安全</span>
+          <span data-i18n="header.tagline">简单 · 即时 · 安全</span>
+          <details id="language-picker" class="language-picker">
+            <summary id="language-label">语言</summary>
+            <div class="language-panel">
+              <input id="language-search" type="search" placeholder="搜索语言" autocomplete="off" />
+              <div id="language-options" role="listbox" aria-label="语言"></div>
+              <p id="language-fallback" hidden></p>
+            </div>
+          </details>
           <details class="appearance-control">
-            <summary>外观</summary>
+            <summary data-i18n="appearance.title">外观</summary>
             <div class="appearance-panel">
-              <label for="glass-opacity">玻璃透明度 <output id="glass-opacity-value">78%</output></label>
+              <label for="glass-opacity"><span data-i18n="appearance.opacity">玻璃透明度</span> <output id="glass-opacity-value">78%</output></label>
               <input id="glass-opacity" type="range" min="35" max="95" step="5" value="78" />
             </div>
           </details>
@@ -35,20 +44,21 @@
       <main>
         <section id="web-update-banner" class="web-update-banner" role="status" aria-live="polite" hidden>
           <div>
-            <strong>发现网页更新</strong>
+            <strong data-i18n="web.updateTitle">发现网页更新</strong>
             <span id="web-update-message">正在准备最新网页…</span>
+            <progress id="web-update-progress" max="100" value="0" hidden></progress>
           </div>
-          <button id="web-update-button" type="button">刷新网页</button>
+          <button id="web-update-button" type="button" data-i18n="web.updateButton">刷新网页</button>
         </section>
 
         <section class="intro">
-          <div class="eyebrow"><span class="eyebrow-icon">✳</span> 让每块屏幕，都近在眼前</div>
-          <h1>好内容，值得<br /><span>大屏分享。</span></h1>
-          <p>无需安装应用。电脑软件创建临时链接；电脑本机和打开该链接的手机 / 平板共用同一投屏房间。</p>
+          <div class="eyebrow"><span class="eyebrow-icon">✳</span> <span data-i18n="intro.eyebrow">让每块屏幕，都近在眼前</span></div>
+          <h1><span class="title-line" data-i18n="intro.title1">好内容，值得</span><br /><span data-i18n="intro.title2">大屏分享。</span></h1>
+          <p data-i18n="intro.description">无需安装应用。电脑软件创建临时链接；电脑本机和打开该链接的手机 / 平板共用同一投屏房间。</p>
           <div class="intro-links">
-            <a id="project-url" href="/">打开投屏网页 <span></span> ↗</a>
+            <a id="project-url" href="/"><span data-i18n="link.open">打开投屏网页</span> <span></span> ↗</a>
             <span class="intro-links-divider">·</span>
-            <a href="https://github.com/MeowHuiling/topin/archive/refs/heads/main.zip">下载源码 ZIP ↓</a>
+            <a href="https://github.com/MeowHuiling/topin/archive/refs/heads/main.zip"><span data-i18n="link.source">下载源码 ZIP</span> ↓</a>
           </div>
         </section>
 
@@ -58,24 +68,24 @@
               <span class="card-icon host-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2.5"></rect><path d="M8 20h8M12 16.5V20"></path><path d="m9 10 2 2 4-4"></path></svg>
               </span>
-              <span class="card-label">分享你的屏幕</span>
+              <span class="card-label" data-i18n="host.label">分享你的屏幕</span>
             </div>
-            <h2>发起投屏</h2>
-            <p class="card-copy">选择窗口或整个屏幕，自动使用当前显示器可用的最高分辨率；帧率以设备和浏览器能力为准。</p>
+            <h2 data-i18n="host.title">发起投屏</h2>
+            <p class="card-copy" data-i18n="host.description">选择窗口或整个屏幕，自动使用当前显示器可用的最高分辨率；帧率以设备和浏览器能力为准。</p>
             <div class="room-row">
               <div class="room-code-wrap">
-                <span class="field-label">6 位连接码</span>
+                <span class="field-label" data-i18n="room.code">6 位连接码</span>
                 <span id="host-code" class="generated-code">······</span>
               </div>
-              <button id="refresh-code" class="icon-button" type="button" aria-label="换一个房间码" title="换一个房间码">
+              <button id="refresh-code" class="icon-button" type="button" aria-label="换一个房间码" title="换一个房间码" data-i18n-attr="aria-label:code.refresh,title:code.refresh">
                 <svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"></path><path d="M5.7 9A7 7 0 0 1 17.4 6.4L20 12M4 12l2.6 5.6A7 7 0 0 0 18.3 15"></path></svg>
               </button>
             </div>
             <button id="start-share" class="primary-button" type="button">
-              <span>选择屏幕并开始</span><span class="button-arrow">↗</span>
+              <span data-i18n="host.start">选择屏幕并开始</span><span class="button-arrow">↗</span>
             </button>
             <div id="host-error" class="inline-error" role="status" aria-live="polite"></div>
-            <div class="card-foot"><span class="tiny-shield">♢</span> 你可以随时停止分享</div>
+            <div class="card-foot"><span class="tiny-shield">♢</span> <span data-i18n="host.foot">你可以随时停止分享</span></div>
           </article>
 
           <article class="cast-card viewer-card">
@@ -83,21 +93,21 @@
               <span class="card-icon viewer-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2.5"></rect><path d="M8 20h8M12 16.5V20"></path><path d="m10 9 4 2.5-4 2.5z"></path></svg>
               </span>
-              <span class="card-label">在这台设备观看</span>
+              <span class="card-label" data-i18n="viewer.label">在这台设备观看</span>
             </div>
-            <h2>接收投屏</h2>
-            <p class="card-copy">在同一个临时网页输入分享端的 6 位连接码，或用手机 / 平板扫码加入。手机浏览器可接收电脑画面；分享手机屏幕取决于浏览器支持。</p>
+            <h2 data-i18n="viewer.title">接收投屏</h2>
+            <p class="card-copy" data-i18n="viewer.description">在同一个临时网页输入分享端的 6 位连接码，或用手机 / 平板扫码加入。手机浏览器可接收电脑画面；分享手机屏幕取决于浏览器支持。</p>
             <form id="join-form">
-              <label class="field-label" for="join-code">房间码</label>
+              <label class="field-label" for="join-code" data-i18n="room.label">房间码</label>
               <div class="code-input-wrap">
-                <input id="join-code" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="输入 6 位数字连接码" aria-describedby="join-error" />
-                <button id="join-button" class="join-button" type="submit" aria-label="连接房间">
+                <input id="join-code" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="输入 6 位数字连接码" aria-describedby="join-error" data-i18n-attr="placeholder:room.placeholder" />
+                <button id="join-button" class="join-button" type="submit" aria-label="连接房间" data-i18n-attr="aria-label:room.join">
                   <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
                 </button>
               </div>
             </form>
             <div id="join-error" class="inline-error" role="status" aria-live="polite"></div>
-            <div class="card-foot"><span class="tiny-lock">⌑</span> 只有房间内设备可以观看</div>
+            <div class="card-foot"><span class="tiny-lock">⌑</span> <span data-i18n="viewer.foot">只有房间内设备可以观看</span></div>
           </article>
         </section>
 
@@ -107,12 +117,12 @@
               <span id="session-kicker" class="session-kicker">正在连接</span>
               <h2 id="session-title">准备好了吗？</h2>
             </div>
-            <button id="picture-in-picture" class="stop-button" type="button" hidden>画面小窗</button>
+            <button id="picture-in-picture" class="stop-button" type="button" hidden data-i18n="session.pip">画面小窗</button>
           </div>
           <div id="qr-invite" class="qr-invite" hidden>
             <div class="qr-copy">
-              <strong>手机 / 平板扫码连接</strong>
-              <span>使用相机扫描，网页会自动加入房间</span>
+              <strong data-i18n="qr.title">手机 / 平板扫码连接</strong>
+              <span data-i18n="qr.description">使用相机扫描，网页会自动加入房间</span>
             </div>
             <div id="qr-code" class="qr-code"></div>
           </div>
@@ -121,14 +131,14 @@
             <video id="screen-video" autoplay playsinline></video>
             <div id="video-placeholder" class="video-placeholder">
               <span class="loader"></span>
-              <span id="video-message">等待对方加入…</span>
+              <span id="video-message" data-i18n="video.waitingHost">等待对方加入…</span>
             </div>
             <span id="live-badge" class="live-badge" hidden><span></span> LIVE</span>
             <div class="session-hud">
               <span id="session-duration">已投屏 00:00:00</span>
               <span id="session-latency">延迟 --</span>
               <span id="session-fps">FPS --</span>
-              <button id="stop-session" class="hud-stop-button" type="button">停止投屏</button>
+              <button id="stop-session" class="hud-stop-button" type="button" data-i18n="session.stop">停止投屏</button>
             </div>
           </div>
           <div class="session-meta">
@@ -138,17 +148,17 @@
         </section>
 
         <section class="how-it-works" aria-label="如何使用">
-          <div class="how-item"><span class="step-number">01</span><span>分享端选择屏幕</span></div>
+          <div class="how-item"><span class="step-number">01</span><span data-i18n="steps.1">分享端选择屏幕</span></div>
           <span class="step-line"></span>
-          <div class="how-item"><span class="step-number">02</span><span>输入连接码或扫码加入</span></div>
+          <div class="how-item"><span class="step-number">02</span><span data-i18n="steps.2">输入连接码或扫码加入</span></div>
           <span class="step-line"></span>
-          <div class="how-item"><span class="step-number">03</span><span>连接后即刻观看</span></div>
+          <div class="how-item"><span class="step-number">03</span><span data-i18n="steps.3">连接后即刻观看</span></div>
         </section>
       </main>
 
       <footer>
         <span>© 2025 topin</span>
-        <span>网页版本 <strong id="page-version">检查中</strong> · 屏幕内容点对点传输</span>
+        <span data-i18n="footer.version">网页版本</span> <strong id="page-version">检查中</strong> · <span data-i18n="footer.privacy">屏幕内容点对点传输</span>
       </footer>
     </div>
   </body>

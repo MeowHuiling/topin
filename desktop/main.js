@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
-const { checkForAppUpdate } = require("./app-updater");
+const { checkForAppUpdate, downloadInstaller } = require("./app-updater");
 const { PUBLIC_ASSETS, syncPublicAssets } = require("./public-updater");
 
 let mainWindow;
@@ -13,6 +13,7 @@ let tunnelProcess;
 let serverPort;
 let publicDirectory;
 let publicVersionFile;
+let publicUpdateStatusFile;
 let publicUrl;
 let tunnelOutput = "";
 let tunnelStartupTimeout;
@@ -20,6 +21,8 @@ let isQuitting = false;
 let refreshingAssets = false;
 let autoUpdateWarning = "";
 let appUpdateInfo;
+let appUpdateDownloadPath = "";
+let downloadedUpdateVersion = "";
 let state = {
   status: "starting",
   localUrl: "",
@@ -28,8 +31,10 @@ let state = {
   appVersion: app.getVersion(),
   appUpdateAvailable: false,
   appUpdateHasInstaller: false,
+  appUpdateDownloaded: false,
+  appUpdateProgress: null,
   latestAppVersion: "",
-  appUpdateMessage: "正在检查软件更新…",
+  appUpdateMessageKey: "desktop.checking",
 };
 
 function updateState(nextState) {
@@ -96,6 +101,7 @@ function startServer() {
       ELECTRON_RUN_AS_NODE: "1",
       TOPIN_PUBLIC_DIR: publicDirectory,
       TOPIN_PUBLIC_VERSION_FILE: publicVersionFile,
+      TOPIN_PUBLIC_UPDATE_STATUS_FILE: publicUpdateStatusFile,
       TOPIN_APP_VERSION: app.getVersion(),
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -121,7 +127,9 @@ function initializePublicDirectory() {
   const bundledPublic = getResourcePath("topin-server", "public");
   publicDirectory = path.join(app.getPath("userData"), "current-public");
   publicVersionFile = path.join(app.getPath("userData"), "public-version");
+  publicUpdateStatusFile = path.join(app.getPath("userData"), "public-update-status.json");
   fs.mkdirSync(publicDirectory, { recursive: true });
+  fs.writeFileSync(publicUpdateStatusFile, JSON.stringify({ percent: null }));
 
   for (const filename of PUBLIC_ASSETS) {
     const installedFile = path.join(publicDirectory, filename);
@@ -136,12 +144,25 @@ async function syncLatestPublicAssets() {
   refreshingAssets = true;
   try {
     const currentCommit = fs.existsSync(publicVersionFile) ? fs.readFileSync(publicVersionFile, "utf8").trim() : "";
-    const result = await syncPublicAssets({ publicDirectory, currentCommit });
+    const result = await syncPublicAssets({
+      publicDirectory,
+      currentCommit,
+      onProgress: (progress) => {
+        fs.writeFileSync(publicUpdateStatusFile, JSON.stringify({ percent: progress.percent }));
+        updateState({
+          webUpdateProgress: progress.percent,
+          webUpdateMessageKey: "desktop.webSync",
+          webUpdateMessageValues: { percent: progress.percent },
+        });
+      },
+    });
     fs.writeFileSync(publicVersionFile, result.commit);
     autoUpdateWarning = "";
     return result.changed;
   } finally {
     refreshingAssets = false;
+    fs.writeFileSync(publicUpdateStatusFile, JSON.stringify({ percent: null }));
+    updateState({ webUpdateProgress: null, webUpdateMessageKey: "desktop.webSyncDone" });
   }
 }
 
@@ -152,14 +173,48 @@ async function checkForAppUpdates() {
       appUpdateAvailable: appUpdateInfo.available,
       latestAppVersion: appUpdateInfo.latestVersion,
       appUpdateHasInstaller: Boolean(appUpdateInfo.installerUrl),
-      appUpdateMessage: appUpdateInfo.available
-        ? `发现新版本 ${appUpdateInfo.latestVersion}，可选择下载更新；当前版本仍可继续使用。`
-        : `当前软件已是最新版 ${app.getVersion()}。`,
+      appUpdateDownloaded: Boolean(
+        appUpdateDownloadPath && downloadedUpdateVersion === appUpdateInfo.latestVersion,
+      ),
+      appUpdateProgress: null,
+      appUpdateMessageKey: appUpdateInfo.available ? "desktop.updateAvailable" : "desktop.current",
+      appUpdateMessageValues: { version: appUpdateInfo.available ? appUpdateInfo.latestVersion : app.getVersion() },
     });
   } catch (error) {
     console.warn("Could not check for a Topin desktop update.", error);
-    updateState({ appUpdateMessage: `暂时无法检查软件更新；当前版本仍可继续使用。${error.message}` });
+    updateState({ appUpdateMessageKey: "desktop.checkFailed", appUpdateMessageValues: { error: error.message } });
   }
+}
+
+async function downloadAppUpdate() {
+  if (!appUpdateInfo?.available || !appUpdateInfo.installerUrl || !appUpdateInfo.installerName) {
+    throw new Error("当前没有可下载的软件更新。");
+  }
+  updateState({
+    appUpdateProgress: 0,
+    appUpdateMessageKey: "desktop.updateDownloading",
+    appUpdateMessageValues: { percent: "0%" },
+  });
+  const downloadedPath = await downloadInstaller({
+    installerUrl: appUpdateInfo.installerUrl,
+    installerName: appUpdateInfo.installerName,
+    downloadsDirectory: app.getPath("downloads"),
+    onProgress: ({ percent }) => {
+      updateState({
+        appUpdateProgress: percent,
+        appUpdateMessageKey: "desktop.updateDownloading",
+        appUpdateMessageValues: { percent: percent === null ? "…" : `${percent}%` },
+      });
+    },
+  });
+  appUpdateDownloadPath = downloadedPath;
+  downloadedUpdateVersion = appUpdateInfo.latestVersion;
+  updateState({
+    appUpdateDownloaded: true,
+    appUpdateProgress: 100,
+    appUpdateMessageKey: "desktop.updateDownloaded",
+    appUpdateMessageValues: { file: path.basename(downloadedPath) },
+  });
 }
 
 function startTunnel() {
@@ -266,7 +321,26 @@ ipcMain.handle("topin:copy-link", async () => {
 ipcMain.handle("topin:new-link", () => startTunnel());
 ipcMain.handle("topin:download-update", async () => {
   if (!appUpdateInfo?.available) throw new Error("当前没有可用的软件更新。");
-  await shell.openExternal(appUpdateInfo.installerUrl || appUpdateInfo.releaseUrl);
+  if (!appUpdateInfo.installerUrl) {
+    await shell.openExternal(appUpdateInfo.releaseUrl);
+    return;
+  }
+  if (appUpdateDownloadPath) {
+    if (downloadedUpdateVersion === appUpdateInfo.latestVersion) {
+      shell.showItemInFolder(appUpdateDownloadPath);
+      return;
+    }
+  }
+  try {
+    await downloadAppUpdate();
+  } catch (error) {
+    updateState({
+      appUpdateProgress: null,
+      appUpdateMessageKey: "desktop.updateFailed",
+      appUpdateMessageValues: { error: error.message },
+    });
+    throw error;
+  }
 });
 
 app.whenReady().then(async () => {

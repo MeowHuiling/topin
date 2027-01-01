@@ -1,0 +1,8 @@
+<resources>
+  <string name="app_name">Topin Cast</string>
+  <string name="url_hint">Paste the temporary casting webpage link</string>
+  <string name="open">Open</string>
+  <string name="browser">Open in browser</string>
+  <string name="ready">Paste the temporary link shown by the desktop app, or scan the room QR code.</string>
+  <string name="invalid_url">Enter a valid Topin temporary HTTPS link.</string>
+</resources>
