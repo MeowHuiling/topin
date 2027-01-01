@@ -61,7 +61,7 @@ async function main() {
   fs.mkdirSync(targetDir, { recursive: true });
   const executablePath = path.join(targetDir, asset.executable);
 
-  if (fs.existsSync(executablePath)) {
+  if (process.env.TOPIN_FORCE_TUNNEL_DOWNLOAD !== "1" && fs.existsSync(executablePath)) {
     const installed = spawnSync(executablePath, ["--version"], { encoding: "utf8" });
     if (!installed.error && installed.status === 0) {
       console.log(installed.stdout.trim());

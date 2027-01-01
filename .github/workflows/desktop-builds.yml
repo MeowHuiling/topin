@@ -6,33 +6,12 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  build:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Windows x64
-            runner: windows-latest
-            command: dist:win
-            artifact: topin-windows-x64
-            files: dist/*.exe
-          - name: macOS x64
-            runner: macos-latest
-            command: dist:mac:x64
-            artifact: topin-macos-x64
-            tunnelArch: x64
-            files: dist/*.dmg
-          - name: macOS arm64
-            runner: macos-latest
-            command: dist:mac:arm64
-            artifact: topin-macos-arm64
-            tunnelArch: arm64
-            files: dist/*.dmg
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -44,13 +23,96 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build installer
-        env:
-          TOPIN_TUNNEL_ARCH: ${{ matrix.tunnelArch }}
-        run: npm run ${{ matrix.command }}
+        run: npm run dist:win
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.files }}
+          name: topin-windows-x64
+          path: dist/*.exe
           if-no-files-found: error
           retention-days: 14
+
+  macos:
+    name: macOS x64 and arm64
+    runs-on: macos-14
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build x64 installer
+        env:
+          TOPIN_TUNNEL_ARCH: x64
+        run: npm run dist:mac:x64
+      - name: Upload x64 installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: topin-macos-x64
+          path: dist/*-x64.dmg
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build arm64 installer
+        env:
+          TOPIN_TUNNEL_ARCH: arm64
+          TOPIN_FORCE_TUNNEL_DOWNLOAD: "1"
+        run: npm run dist:mac:arm64
+      - name: Upload arm64 installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: topin-macos-arm64
+          path: dist/*-arm64.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build installers
+        run: npm run dist:linux
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: topin-linux-x64
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish installers to GitHub Releases
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download platform installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          tag="v1.0.${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" release-assets/* \
+            --title "Topin ${tag}" \
+            --notes "Windows, macOS, and Linux installers for commit ${GITHUB_SHA}." \
+            --target "$GITHUB_SHA"

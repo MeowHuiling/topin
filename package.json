@@ -12,7 +12,8 @@
     "fetch:tunnel": "node scripts/download-cloudflared.js",
     "dist:win": "npm run fetch:tunnel && electron-builder --win nsis --x64 --publish never",
     "dist:mac:x64": "npm run fetch:tunnel && electron-builder --mac dmg --x64 --publish never",
-    "dist:mac:arm64": "npm run fetch:tunnel && electron-builder --mac dmg --arm64 --publish never"
+    "dist:mac:arm64": "npm run fetch:tunnel && electron-builder --mac dmg --arm64 --publish never",
+    "dist:linux": "npm run fetch:tunnel && electron-builder --linux AppImage deb --x64 --publish never"
   },
   "build": {
     "appId": "com.meowhuiling.topin",
@@ -41,6 +42,14 @@
     },
     "win": {
       "target": "nsis"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Video",
+      "maintainer": "Topin maintainers <375242296+MeowHuiling@users.noreply.github.com>"
     },
     "nsis": {
       "oneClick": false,
