@@ -16,7 +16,7 @@ function renderState(state) {
   publicLinkSection.hidden = !state.publicUrl;
   publicLink.href = state.publicUrl || "#";
   publicLink.textContent = state.publicUrl || "";
-  openPageButton.disabled = !state.localUrl;
+  openPageButton.disabled = !state.publicUrl;
   copyLinkButton.disabled = !state.publicUrl;
   newLinkButton.disabled = !state.localUrl;
 }

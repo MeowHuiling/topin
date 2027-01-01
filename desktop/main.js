@@ -88,7 +88,7 @@ function startServer() {
   serverProcess.stdout.on("data", (chunk) => console.log(chunk.toString().trim()));
   serverProcess.stderr.on("data", (chunk) => console.error(chunk.toString().trim()));
   serverProcess.on("error", (error) => {
-    updateState({ status: "error", message: `Could not start local server: ${error.message}` });
+    updateState({ status: "error", message: `本机投屏服务启动失败：${error.message}` });
   });
   serverProcess.on("exit", (code) => {
     if (!isQuitting && code !== 0) {
@@ -218,12 +218,13 @@ function createWindow() {
 
 ipcMain.handle("topin:get-state", () => state);
 ipcMain.handle("topin:open-page", async () => {
+  if (!publicUrl) throw new Error("临时网页还未就绪。");
   const localUrl = new URL(`http://127.0.0.1:${serverPort}/`);
-  if (publicUrl) localUrl.searchParams.set("publicBase", publicUrl);
+  localUrl.searchParams.set("publicBase", publicUrl);
   await shell.openExternal(localUrl.toString());
 });
 ipcMain.handle("topin:copy-link", async () => {
-  if (!publicUrl) throw new Error("The temporary webpage is not ready yet.");
+  if (!publicUrl) throw new Error("临时网页还未就绪。");
   clipboard.writeText(publicUrl);
   return true;
 });
