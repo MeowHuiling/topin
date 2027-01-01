@@ -55,6 +55,7 @@ function download(url, destination, redirects = 0) {
 }
 
 async function main() {
+  const arch = process.env.TOPIN_TUNNEL_ARCH || process.arch;
   const asset = getAsset();
   const targetDir = path.join(__dirname, "..", "resources", "cloudflared");
   const tempFile = path.join(os.tmpdir(), `topin-${asset.name}`);
