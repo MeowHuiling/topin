@@ -1,9 +1,0 @@
-services:
-  - type: web
-    name: topin
-    runtime: node
-    plan: free
-    buildCommand: npm install
-    startCommand: npm start
-    healthCheckPath: /
-    autoDeployTrigger: commit

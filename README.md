@@ -18,12 +18,4 @@ Open `http://localhost:3000` in a recent browser. The sharing browser asks you t
 
 Run the Node server on a host reachable by both browsers and serve it over HTTPS. Screen capture requires a secure browser context (HTTPS, or localhost for local development). Room and signaling state is held in server memory, so use one server instance; rooms are lost when it restarts. A room currently supports one sharing device and one viewer. WebRTC uses a public STUN service to help peers connect; restrictive networks may need a TURN service.
 
-### Create a permanent hosted URL
-
-1. Open the [Render deployment page](https://render.com/deploy?repo=https://github.com/MeowHuiling/topin) and sign in to Render.
-2. Connect the `MeowHuiling/topin` GitHub repository and create the service from `render.yaml`.
-3. Render will provide a stable `*.onrender.com` HTTPS URL. Use that URL to open the app; later commits to `main` deploy automatically.
-
-The free service may sleep when idle and take a short time to wake up. Room and signaling state is kept in memory, so active rooms end if the service restarts.
-
 The room code is a temporary access token, not user authentication. Join attempts are rate-limited by the network address seen by the server. Share the code or QR invitation only with people who should be able to watch.
