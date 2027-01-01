@@ -2,7 +2,7 @@
 
 Topin is a browser-based screen-casting MVP. One device shares its screen and a second device joins with a six-digit room code or by scanning the invitation QR code. The screen stream travels directly between browsers using WebRTC; the Node server only serves the app and relays connection setup messages.
 
-**Project page:** https://github.com/MeowHuiling/topin
+**投屏网页（临时预览）:** https://94136308-a6a1-4345-b522-a5bb75111e6d--3000.eastus.adcproxy.io
 
 **Download source ZIP:** https://github.com/MeowHuiling/topin/archive/refs/heads/main.zip
 
