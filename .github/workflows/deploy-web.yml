@@ -29,6 +29,26 @@ jobs:
           node-version: 22
       - name: Run tests
         run: node --test
+      - name: Validate Cloudflare account credentials
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        env:
+          ACCOUNT_ID: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if ! [[ "$ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be the 32-character Account ID from the Cloudflare dashboard (not a Zone ID)."
+            exit 1
+          fi
+          response="$(curl --silent --show-error \
+            --header "Authorization: Bearer $API_TOKEN" \
+            --header "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID")"
+          if ! printf '%s' "$response" | jq -e '.success == true' >/dev/null; then
+            printf '%s' "$response" | jq -r '.errors[]? | "Cloudflare API error \(.code): \(.message)"' >&2
+            echo "::error::Cloudflare did not authorize this Account ID. Check CLOUDFLARE_ACCOUNT_ID and ensure the API Token has Account Settings:Read and Workers Scripts:Edit for this account."
+            exit 1
+          fi
+          echo "Cloudflare Account ID is valid and accessible."
       - name: Explain missing deployment credentials
         if: ${{ env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '' }}
         run: |
@@ -40,6 +60,7 @@ jobs:
         with:
           apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
           command: deploy --var TOPIN_WEB_VERSION:${{ github.sha }}
       - name: Show web address
         if: ${{ steps.deploy.outcome == 'success' }}
