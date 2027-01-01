@@ -22,8 +22,20 @@ const captureQuality = document.querySelector("#capture-quality");
 
 let activeSession = null;
 const projectUrl = document.querySelector("#project-url");
-projectUrl.href = window.location.origin;
-projectUrl.querySelector("span").textContent = window.location.host;
+const requestedPublicBase = new URLSearchParams(window.location.search).get("publicBase");
+let publicBase = window.location.origin;
+if (requestedPublicBase) {
+  try {
+    const candidate = new URL(requestedPublicBase);
+    if (candidate.protocol === "https:" || (candidate.protocol === "http:" && candidate.hostname === "localhost")) {
+      publicBase = candidate.origin;
+    }
+  } catch {
+    publicBase = window.location.origin;
+  }
+}
+projectUrl.href = publicBase;
+projectUrl.querySelector("span").textContent = new URL(publicBase).host;
 
 function makeRoomCode() {
   const digits = [];
@@ -69,7 +81,7 @@ function showSession(role, roomCode) {
   qrInvite.hidden = !isHost;
   if (isHost) {
     try {
-      const invite = new URL("/", window.location.origin);
+      const invite = new URL("/", publicBase);
       invite.searchParams.set("room", roomCode);
       qrCode.innerHTML = window.createRoomQrSvg(invite.toString());
     } catch (error) {

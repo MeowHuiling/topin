@@ -1,0 +1,13 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("topinApp", {
+  getState: () => ipcRenderer.invoke("topin:get-state"),
+  openPage: () => ipcRenderer.invoke("topin:open-page"),
+  copyLink: () => ipcRenderer.invoke("topin:copy-link"),
+  newLink: () => ipcRenderer.invoke("topin:new-link"),
+  onState: (callback) => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on("topin:state", listener);
+    return () => ipcRenderer.removeListener("topin:state", listener);
+  },
+});

@@ -1,0 +1,56 @@
+name: Desktop builds
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            runner: windows-latest
+            command: dist:win
+            artifact: topin-windows-x64
+            files: dist/*.exe
+          - name: macOS x64
+            runner: macos-latest
+            command: dist:mac:x64
+            artifact: topin-macos-x64
+            tunnelArch: x64
+            files: dist/*.dmg
+          - name: macOS arm64
+            runner: macos-latest
+            command: dist:mac:arm64
+            artifact: topin-macos-arm64
+            tunnelArch: arm64
+            files: dist/*.dmg
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build installer
+        env:
+          TOPIN_TUNNEL_ARCH: ${{ matrix.tunnelArch }}
+        run: npm run ${{ matrix.command }}
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 14

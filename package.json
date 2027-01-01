@@ -2,9 +2,60 @@
   "name": "topin",
   "version": "1.0.0",
   "private": true,
-  "description": "Browser-based screen casting with WebRTC",
+  "author": "MeowHuiling",
+  "description": "Desktop screen casting with a temporary sharing webpage",
+  "main": "desktop/main.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test",
+    "desktop": "npm run fetch:tunnel && electron .",
+    "fetch:tunnel": "node scripts/download-cloudflared.js",
+    "dist:win": "npm run fetch:tunnel && electron-builder --win nsis --x64 --publish never",
+    "dist:mac:x64": "npm run fetch:tunnel && electron-builder --mac dmg --x64 --publish never",
+    "dist:mac:arm64": "npm run fetch:tunnel && electron-builder --mac dmg --arm64 --publish never"
+  },
+  "build": {
+    "appId": "com.meowhuiling.topin",
+    "productName": "Topin",
+    "files": [
+      "desktop/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "server.js",
+        "to": "topin-server/server.js"
+      },
+      {
+        "from": "public",
+        "to": "topin-server/public"
+      },
+      {
+        "from": "resources/cloudflared",
+        "to": "cloudflared"
+      }
+    ],
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.video"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "minimatch": "11.0.33",
+    "semver": "7.8.6",
+    "tar": "8.2.4"
   },
   "engines": {
     "node": ">=18"

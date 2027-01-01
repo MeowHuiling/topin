@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const PORT = Number(process.env.PORT) || 3000;
-const PUBLIC_DIR = path.join(__dirname, "public");
+const PUBLIC_DIR = process.env.TOPIN_PUBLIC_DIR || path.join(__dirname, "public");
 const rooms = new Map();
 const joinAttempts = new Map();
 const JOIN_ATTEMPT_LIMIT = 10;

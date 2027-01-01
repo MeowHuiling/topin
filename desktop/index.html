@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Topin 投屏</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="renderer.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="brand">
+        <span class="brand-icon" aria-hidden="true">T</span>
+        <span>topin</span>
+        <span class="brand-tag">桌面版</span>
+      </header>
+
+      <section class="hero">
+        <span class="eyebrow">屏幕分享 · 简单开始</span>
+        <h1>把屏幕，分享给<br /><span>另一台设备。</span></h1>
+        <p>启动临时网页，在电脑浏览器里分享屏幕；手机或平板扫码即可观看。</p>
+      </section>
+
+      <section class="status-card">
+        <div class="status-heading">
+          <span id="status-dot" class="status-dot"></span>
+          <strong id="status-title">正在启动…</strong>
+        </div>
+        <p id="status-message" role="status" aria-live="polite">正在启动本地服务…</p>
+        <div id="public-link-section" class="public-link-section" hidden>
+          <span class="field-label">本次临时投屏网页</span>
+          <a id="public-link" href="#" target="_blank" rel="noreferrer"></a>
+          <button id="copy-link" class="secondary-button" type="button">复制临时链接</button>
+        </div>
+        <div class="actions">
+          <button id="open-page" class="primary-button" type="button" disabled>打开投屏页面</button>
+          <button id="new-link" class="secondary-button" type="button" disabled>换一个临时链接</button>
+        </div>
+      </section>
+
+      <section class="steps">
+        <h2>怎么使用</h2>
+        <div><span>01</span>点击“打开投屏页面”，在桌面浏览器选择屏幕并开始分享</div>
+        <div><span>02</span>把临时网页链接或房间二维码发给手机 / 平板</div>
+        <div><span>03</span>保持 Topin 桌面软件运行；网页每 5 分钟检查更新并自动刷新链接</div>
+      </section>
+
+      <footer>每次启动都会生成新的临时链接；网页更新后请重新分享。关闭软件后链接失效。</footer>
+    </main>
+  </body>
+</html>
