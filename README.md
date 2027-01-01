@@ -1,6 +1,6 @@
 # Topin
 
-Topin is a desktop screen-casting app for Windows, macOS, and Linux, with mobile receiver wrappers for Android and iOS. The desktop app creates a temporary public link; devices opening that link share the same room and signaling service. Use the six-digit room code or QR code to connect; the screen stream travels directly between browsers using WebRTC.
+Topin is a screen-casting app for Windows, macOS, and Linux, with mobile receiver wrappers for Android and iOS. **网页投屏需先在电脑端启动 Topin；软件运行时会生成临时网页链接，关闭软件后链接失效。** Open that link or scan its QR code on another device, then enter the six-digit connection code; the screen stream travels directly between devices using WebRTC.
 
 **Download installers for Windows, macOS, Linux, Android, and iOS:** [Latest release](https://github.com/MeowHuiling/topin/releases/latest)
 
@@ -14,6 +14,8 @@ npm run desktop
 ```
 
 The desktop app starts the local server and a Cloudflare Quick Tunnel. It displays a temporary HTTPS webpage URL each time it runs. Click **Open casting page** to open the local page in your desktop browser. For other devices to join that session, open the exact temporary link shown by the app (or scan its QR code); the local page and remote webpage use the same room, even though their addresses differ. A phone or tablet can receive a computer's screen in its browser without installing an app. Sharing a phone/tablet screen requires a browser that supports screen capture, which many mobile browsers do not.
+
+Current compatibility limits: the mobile webpage/app can receive a cast; it can send a screen only on browsers that provide `getDisplayMedia`. Native AirPlay, Miracast, and Google Cast mirroring are not implemented. The app requests the highest capture resolution and frame rate the source/browser permits, but cannot guarantee 4K or 60 FPS across devices and networks. The language picker searches all listed languages; translations are currently curated for Simplified Chinese, English, Japanese, Spanish, French, German, and Russian, with English fallback for other choices. Security controls include session credentials, rate limits, and resource caps; automatic discovery and repair of arbitrary unknown attacks is not provided.
 
 The webpage checks its served version against GitHub when opened and every five minutes. If a newer page is available, the desktop app syncs it in the background and shows download progress; the browser reloads when safe, and an active cast is never interrupted. The temporary link stays the same during a page update. The desktop app checks for a newer release on startup and every 30 minutes. Use **Download update** in the app to download the matching platform installer with progress shown; after the download, open its folder and install when convenient. Downloading is optional and does not interrupt casting; installing is manual and may close the app.
 
