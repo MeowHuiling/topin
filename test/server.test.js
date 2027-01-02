@@ -108,6 +108,13 @@ test("the web signaling server relays a session between either client", async (t
   const hostPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`, { headers: hostAuth });
   assert.deepEqual((await hostPoll.json()).messages, [{ type: "peer-joined" }]);
 
+  const replacedFirstPoll = fetch(`${origin}/api/poll?room=${room}&role=host`, { headers: hostAuth });
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  const replacedSecondPoll = await fetch(`${origin}/api/poll?room=${room}&role=host`, { headers: hostAuth });
+  assert.deepEqual((await replacedSecondPoll.json()).messages, []);
+  const replacedFirstResponse = await replacedFirstPoll;
+  assert.deepEqual((await replacedFirstResponse.json()).messages, []);
+
   const offer = { type: "offer", sdp: "test-offer" };
   const unauthorizedLeave = await postJson(`${origin}/api/leave`, { room, role: "host" }, viewerAuth);
   assert.equal(unauthorizedLeave.response.status, 403);

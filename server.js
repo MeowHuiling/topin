@@ -257,7 +257,7 @@ const server = http.createServer(async (request, response) => {
     const existingPoller = room.pollers.get(role);
     if (existingPoller) {
       clearTimeout(existingPoller.timeout);
-      existingPoller.response.end();
+      sendJson(existingPoller.response, 200, { messages: [] });
     }
     const poller = { response, timeout: null };
     poller.timeout = setTimeout(() => {

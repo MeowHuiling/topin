@@ -1,5 +1,7 @@
 # Topin
 
+**下次更新：2027年2月以后。**
+
 Topin is a screen-casting app for Windows, macOS, and Linux, with mobile receiver wrappers for Android and iOS. **Web screen projection needs to start Topin on the computer first; a temporary web page link will be generated when the software is running, and the link will be invalid after closing the software.** Open that link or scan its QR code on another device, then enter the six-digit connection code; the screen stream travels directly between devices using WebRTC.
 
 **Download installers for Windows, macOS, Linux, Android, and iOS:** [Latest release](https://github.com/MeowHuiling/topin/releases/latest)

@@ -13,6 +13,8 @@
 }
 
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body, button, input { -webkit-tap-highlight-color: transparent; }
 
 body {
   margin: 0;
@@ -165,6 +167,16 @@ footer { display: flex; justify-content: space-between; padding: 18px 0 24px; bo
 .web-update-banner button:disabled { cursor: not-allowed; opacity: .56; }
 .resolution-warning { margin: 0 0 12px; padding: 10px 13px; border: 1px solid #f1dfb6; border-radius: 9px; color: #795e25; background: #fff9eb; font-size: 11px; line-height: 1.6; }
 .resolution-warning[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
 
 @media (max-width: 650px) {
   .page { width: min(100% - 32px, 440px); }

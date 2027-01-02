@@ -42,6 +42,7 @@ test("language picker searches the full language list and translates supported l
   const options = new FakeElement();
   const fallback = new FakeElement();
   const sampleText = new FakeElement({ i18n: "host.start" });
+  const nextUpdateText = new FakeElement({ i18n: "desktop.nextUpdate" });
   const elements = new Map([
     ["#language-picker", picker],
     ["#language-label", label],
@@ -53,7 +54,7 @@ test("language picker searches the full language list and translates supported l
   const document = {
     documentElement: {},
     querySelector: (selector) => elements.get(selector) || null,
-    querySelectorAll: (selector) => selector === "[data-i18n]" ? [sampleText] : [],
+    querySelectorAll: (selector) => selector === "[data-i18n]" ? [sampleText, nextUpdateText] : [],
     createElement: () => new FakeElement(),
     dispatchEvent: () => {},
   };
@@ -70,10 +71,13 @@ test("language picker searches the full language list and translates supported l
     window,
   });
 
-  assert.ok(window.topinLanguage.languages.length >= 180);
+  assert.ok(window.topinLanguage.languages.length >= 250);
+  assert.ok(window.topinLanguage.search("Arabic").some((language) => language.code === "ar"));
+  assert.equal(nextUpdateText.textContent, "下次更新：2027年2月以后。");
   window.topinLanguage.setLanguage("en");
   assert.equal(document.documentElement.lang, "en");
   assert.equal(sampleText.textContent, "Choose a screen and start");
+  assert.equal(nextUpdateText.textContent, "Next update: after February 2027.");
   assert.ok(window.topinLanguage.search("Japanese").some((language) => language.code === "ja"));
   window.topinLanguage.setLanguage("fr");
   assert.equal(sampleText.textContent, "Choisir un écran et démarrer");

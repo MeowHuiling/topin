@@ -5,6 +5,18 @@
   const regionalLanguages = [
     "en-AU", "en-CA", "en-GB", "en-IN", "en-US", "es-419", "es-ES", "es-MX",
     "fr-CA", "fr-FR", "pt-BR", "pt-PT", "zh-CN", "zh-Hans", "zh-Hant", "zh-TW",
+    "ar-AE", "ar-EG", "ar-SA", "bn-BD", "bn-IN", "de-AT", "de-DE", "de-CH",
+    "el-CY", "el-GR", "en-HK", "en-NZ", "en-SG", "en-ZA", "es-AR", "es-CL",
+    "es-CO", "es-PE", "es-US", "fa-AF", "fa-IR", "fil-PH", "gu-IN", "hi-IN",
+    "hr-HR", "hu-HU", "id-ID", "it-CH", "it-IT", "ja-JP", "kn-IN", "ko-KR",
+    "lt-LT", "lv-LV", "ml-IN", "mr-IN", "ms-MY", "my-MM", "nl-BE", "nl-NL",
+    "nb-NO", "nn-NO", "pa-IN", "pa-PK", "pl-PL", "ro-MD", "ro-RO", "ru-RU",
+    "ru-UA", "sk-SK", "sl-SI", "sr-RS", "sv-FI", "sv-SE", "sw-KE", "ta-IN",
+    "ta-LK", "ta-SG", "te-IN", "th-TH", "tr-CY", "tr-TR", "uk-UA", "ur-IN",
+    "ur-PK", "vi-VN", "he-IL", "bg-BG", "ca-AD", "ca-ES", "cs-CZ", "da-DK",
+    "et-EE", "eu-ES", "fi-FI", "ga-IE", "gl-ES", "is-IS", "ka-GE", "km-KH",
+    "lo-LA", "mk-MK", "mn-MN", "ne-NP", "si-LK", "sq-AL", "sr-Latn-RS",
+    "sr-Cyrl-RS", "zh-HK", "zh-MO", "zh-SG",
   ];
   const translations = {
     en: {
@@ -105,6 +117,7 @@
       "desktop.step2": "Share the temporary link or QR code with your phone or tablet",
       "desktop.step3": "Keep Topin running; webpage updates do not interrupt a cast",
       "desktop.footer": "Updates are optional. The temporary link works only while Topin is running.",
+      "desktop.nextUpdate": "Next update: after February 2027.",
     },
     zh: {
       "language.title": "语言",
@@ -204,6 +217,7 @@
       "desktop.step2": "把临时网页链接或二维码发给手机 / 平板",
       "desktop.step3": "保持 Topin 运行；网页更新不会中断当前投屏",
       "desktop.footer": "更新可自行选择。临时链接仅在 Topin 运行时有效。",
+      "desktop.nextUpdate": "下次更新：2027年2月以后。",
     },
     ja: {
       "language.title": "言語",
@@ -643,18 +657,23 @@
   };
   const supportedTranslations = new Set(Object.keys(translations));
   const controls = ["en-US", "zh-CN", "zh-Hans", "zh-Hant", "zh-TW", ...regionalLanguages, ...languageCodes];
+  const englishDisplayNames = new Intl.DisplayNames(["en"], { type: "language" });
   const languages = [...new Set(controls)].map((code) => ({
     code,
     base: code.split("-")[0],
     nativeName: new Intl.DisplayNames([code], { type: "language" }).of(code) || code,
+    englishName: englishDisplayNames.of(code) || code,
   }));
   const storageKey = "topin-language";
+  const languageNameCache = new Map();
   const picker = document.querySelector("#language-picker");
   const pickerLabel = document.querySelector("#language-label");
   const search = document.querySelector("#language-search");
   const options = document.querySelector("#language-options");
   const fallbackMessage = document.querySelector("#language-fallback");
   let selectedCode = "zh-CN";
+  let renderSearchTimer = null;
+  let displayNamesForSelected = new Intl.DisplayNames([selectedCode], { type: "language" });
 
   function getDictionary() {
     return translations[selectedCode] || translations[selectedCode.split("-")[0]] || translations.en;
@@ -670,10 +689,15 @@
 
   function searchLanguages(query = "") {
     const normalizedQuery = query.trim().toLocaleLowerCase();
-    const displayNames = new Intl.DisplayNames([selectedCode], { type: "language" });
     return languages.filter((language) => {
-      const localizedName = displayNames.of(language.code) || language.nativeName;
-      return !normalizedQuery || `${language.code} ${language.nativeName} ${localizedName}`
+      if (!normalizedQuery) return true;
+      const cacheKey = `${selectedCode}:${language.code}`;
+      let cachedName = languageNameCache.get(cacheKey);
+      if (!cachedName) {
+        cachedName = displayNamesForSelected.of(language.code) || language.nativeName;
+        languageNameCache.set(cacheKey, cachedName);
+      }
+      return `${language.code} ${language.nativeName} ${language.englishName} ${cachedName}`
         .toLocaleLowerCase()
         .includes(normalizedQuery);
     });
@@ -708,6 +732,7 @@
   }
 
   function applyLanguage() {
+    displayNamesForSelected = new Intl.DisplayNames([selectedCode], { type: "language" });
     const dictionary = getDictionary();
     for (const element of document.querySelectorAll("[data-i18n]")) {
       const key = element.dataset.i18n;
@@ -754,7 +779,10 @@
   }
   pickerLabel.dataset.i18n = "language.title";
   search.dataset.i18nAttr = "placeholder:language.search";
-  search.addEventListener("input", () => renderOptions(search.value));
+  search.addEventListener("input", () => {
+    clearTimeout(renderSearchTimer);
+    renderSearchTimer = setTimeout(() => renderOptions(search.value), 60);
+  });
   picker.addEventListener("toggle", () => {
     if (picker.open) {
       search.value = "";

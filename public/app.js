@@ -257,7 +257,10 @@ function startSessionHud(session) {
   if (!session) return;
   clearInterval(session.hudTimer);
   void updateSessionHud(session);
-  session.hudTimer = setInterval(() => void updateSessionHud(session), 1000);
+  session.hudTimer = setInterval(() => {
+    if (document.hidden) return;
+    void updateSessionHud(session);
+  }, 1500);
 }
 
 document.addEventListener("topin-language-change", () => {

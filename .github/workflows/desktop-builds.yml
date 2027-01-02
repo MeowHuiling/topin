@@ -9,8 +9,25 @@ permissions:
   contents: write
 
 jobs:
+  test:
+    name: Run tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+
   windows:
     name: Windows x64
+    needs: test
     runs-on: windows-latest
     steps:
       - name: Check out source
@@ -36,6 +53,7 @@ jobs:
 
   macos:
     name: macOS x64 and arm64
+    needs: test
     runs-on: macos-15-intel
     steps:
       - name: Check out source
@@ -75,6 +93,7 @@ jobs:
 
   linux:
     name: Linux ${{ matrix.arch }}
+    needs: test
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -118,6 +137,7 @@ jobs:
 
   android:
     name: Android APK
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -191,7 +211,7 @@ jobs:
 
   ios:
     name: iOS IPA
-    needs: macos
+    needs: [test, macos]
     runs-on: macos-15-intel
     steps:
       - name: Check out source
@@ -308,6 +328,7 @@ jobs:
         run: |
           cd release-assets
           sha256sum -- * > SHA256SUMS
+          sed -i 's/  Topin Setup /  Topin.Setup./' SHA256SUMS
       - name: Attest release assets
         uses: actions/attest-build-provenance@v2
         with:

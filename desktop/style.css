@@ -78,6 +78,15 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .steps div span { color: #647be0; font-size: 9px; font-weight: 700; }
 footer { margin-top: 19px; padding-top: 12px; border-top: 1px solid #e6eaf1; color: #9aa4b1; font-size: 9px; }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
 @media (max-width: 480px) {
   .shell { padding: 24px 20px 18px; }
   .hero { padding-top: 27px; }
